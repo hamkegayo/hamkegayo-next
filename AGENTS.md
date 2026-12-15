@@ -31,7 +31,7 @@
     - 이미지는 `pr-assets/pr-<PR번호>` 브랜치의 `pr-<PR번호>/` 폴더에 올리고 `![설명](https://github.com/hamkegayo/hamkegayo-next/blob/pr-assets/pr-<PR번호>/pr-<PR번호>/<파일>?raw=true)` 로 참조한다. 이 브랜치는 `dev` 에 머지하지 않는다.
     - 화면 변경이 없으면 섹션에 "화면 변경 없음"이라고 적는다.
 7. **리뷰 대응** — 리뷰 코멘트에 대응한 뒤 같은 스레드에 무엇을 바꿨는지 답한다.
-    - PR 이 올라오면 GitHub 리뷰 에이전트(`claude[bot]`)가 `docs/pr-review-guidelines.md` 기준으로 리뷰한다. `[must-fix]` 가 1건 이상이면 리뷰 체크가 실패해 머지할 수 없다.
+    - PR 이 올라오면 GitHub 리뷰 에이전트(`claude[bot]`)가 `docs/pr-review-guidelines.md` 기준으로 리뷰한다. `[must-fix]` 가 1건 이상이면 리뷰 체크가 실패해 머지할 수 없다. 리뷰 미실행·실행 실패도 `error` 로 막는다.
     - 지적을 고쳐 푸시한 뒤에는 PR 코멘트에 `/claude-review` 를 남겨 재리뷰를 요청한다. 절차와 정지 조건, 리뷰 에이전트 장애 시 관리자 우회는 `pr-review-loop` 스킬을 따른다.
 
 ## 브랜치와 배포
