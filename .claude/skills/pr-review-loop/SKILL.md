@@ -136,7 +136,7 @@ orca orchestration check
 ### 머지 조건
 
 - 리뷰 체크는 이번 실행의 `claude[bot]` 인라인 코멘트 중 `[must-fix]` 로 시작하는 것이 1건 이상이면 실패한다.
-- 리뷰 미실행·실행 실패·요약 코멘트 누락도 `error` 로 체크를 막는다. `error` 도 `failure` 처럼 새 커밋으로 이월되므로 `/claude-review` 재리뷰로만 풀린다.
+- 리뷰 미실행·실행 실패·요약 코멘트 누락도 `error` 로 체크를 막는다. `error` 도 `failure` 처럼 새 커밋으로 이월되므로 `/claude-review` 재리뷰해야 풀린다(기본 브랜치 미반영으로 인한 `error` 는 아래 관리자 우회 절 참고).
 - `should-fix`·`nit`·`needs-human` 만 있으면 체크는 통과한다. 그래도 `should-fix` 는 이번 PR 에서 고치고, `needs-human` 은 사람이 판단한 뒤 머지한다.
 - 머지는 사용자가 직접 요청했을 때만 한다(`AGENTS.md` 확인 규칙).
 
