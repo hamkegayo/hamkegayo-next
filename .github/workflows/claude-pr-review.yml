@@ -187,6 +187,13 @@ jobs:
                   echo "count=$count" >> "$GITHUB_OUTPUT"
                   echo "이번 리뷰의 must-fix: $count 건 (since $REVIEW_STARTED_AT)"
 
+                  # fail-closed: 액션이 기본 브랜치 검증 실패 등으로 skip 되면 코멘트 없이 success 로 끝난다.
+                  # 이번 실행의 요약 코멘트(`## 리뷰 요약`)가 없으면 리뷰가 실행되지 않은 것으로 본다.
+                  summaries="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate                     --jq ".[] | select(.user.login == \"claude[bot]\" and .created_at >= \"$REVIEW_STARTED_AT\" and (.body | contains(\"## 리뷰 요약\"))) | .id"                     | wc -l | tr -d ' ')"
+                  if [ "$summaries" -ge 1 ]; then reviewed=true; else reviewed=false; fi
+                  echo "reviewed=$reviewed" >> "$GITHUB_OUTPUT"
+                  echo "이번 리뷰의 요약 코멘트: $summaries 건 → reviewed=$reviewed"
+
             # PR head SHA 에 최종 status 를 쓴다. 취소된 run 은 쓰지 않는다 (뒤이은 run 이 덮어쓴다).
             - name: 리뷰 결과 status 기록
               if: >-
@@ -198,11 +205,15 @@ jobs:
                   CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
                   MUSTFIX_OUTCOME: ${{ steps.mustfix.outcome }}
                   MUSTFIX_COUNT: ${{ steps.mustfix.outputs.count }}
+                  REVIEWED: ${{ steps.mustfix.outputs.reviewed }}
               run: |
                   set -euo pipefail
                   if [ "$CLAUDE_OUTCOME" != "success" ] || [ "$MUSTFIX_OUTCOME" != "success" ]; then
                     state=error
                     desc="Claude 리뷰 실행 실패. /claude-review 로 재시도"
+                  elif [ "${REVIEWED:-false}" != "true" ]; then
+                    state=error
+                    desc="Claude 리뷰 미실행(기본 브랜치 미반영 또는 요약 누락). /claude-review 로 재시도"
                   elif [ "${MUSTFIX_COUNT:-0}" -gt 0 ]; then
                     state=failure
                     desc="must-fix ${MUSTFIX_COUNT}건. 수정 후 /claude-review 로 재리뷰"
@@ -217,12 +228,17 @@ jobs:
                     -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
                   echo "status $STATUS_CONTEXT=$state ($desc) @ $HEAD_SHA"
 
-            # must-fix 가 있으면 job 도 실패시킨다 (Actions 화면에서 바로 보이게).
+            # 리뷰 미실행이거나 must-fix 가 있으면 job 도 실패시킨다 (Actions 화면에서 바로 보이게).
             - name: must-fix 차단
-              if: steps.mustfix.outcome == 'success' && steps.mustfix.outputs.count != '0'
+              if: steps.mustfix.outcome == 'success' && (steps.mustfix.outputs.reviewed != 'true' || steps.mustfix.outputs.count != '0')
               env:
                   MUSTFIX_COUNT: ${{ steps.mustfix.outputs.count }}
+                  REVIEWED: ${{ steps.mustfix.outputs.reviewed }}
               run: |
+                  if [ "${REVIEWED:-false}" != "true" ]; then
+                    echo "::error::Claude 리뷰 미실행(요약 코멘트 없음). 기본 브랜치(main)에 워크플로가 반영됐는지 확인하고 /claude-review 로 재시도한다."
+                    exit 1
+                  fi
                   echo "::error::[must-fix] 인라인 코멘트 ${MUSTFIX_COUNT}건 — 머지 차단. 수정 후 PR 코멘트 /claude-review 로 재리뷰한다."
                   exit 1
 

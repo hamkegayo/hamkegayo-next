@@ -25,7 +25,7 @@
 3. **브랜치** — `dev` 에서 이슈 단위로 만든다. 예: `feat/<요약>-<이슈번호>`, `fix/<요약>-<이슈번호>`.
 4. **커밋** — 코드 작성 후 커밋한다. 형식: `Feat : 내용`, `Fix : 내용`, `Refactor`, `Style`, `Test`, `Chore`, `Docs`.
 5. **검증** — 변경 범위에 맞게 실행한다: `npm run typecheck`, `npm run lint`, `npm run test:unit`, DB 변경 시 `npm run test:db`, 화면 흐름 변경 시 `npm run test:e2e`.
-    - **PR 생성 전 리뷰 루프** — `pr-review-loop` 스킬로 리뷰 워커가 `docs/pr-review-guidelines.md` 기준으로 리뷰하고 작성 워커가 고치기를 반복한다. `must-fix`·`should-fix` 가 0건이면 끝내고(그 회차의 `nit` 도 수정), 최대 5회다. 같은 지적 반복, 수정이 새 `must-fix` 를 만듦, `needs-human` 발생 시 즉시 멈추고 사람에게 넘긴다. 루프 안의 수정은 원래 작업 범위 안에서만 하고, 루프 기록은 PR 에 남기지 않는다.
+    - **PR 생성 전 리뷰 루프** — `pr-review-loop` 스킬로 리뷰 워커가 `docs/pr-review-guidelines.md` 기준으로 리뷰하고 작성 워커가 고치기를 반복한다. `must-fix`·`should-fix` 가 0건이면 끝내고(그 회차의 `nit` 도 수정), 최대 5회다. 같은 지적 반복, 수정이 새 `must-fix` 를 만듦, 루프 내 수정에 필수적인 선행 결정이 필요한 `needs-human` 발생 시 즉시 멈추고 사람에게 넘긴다. 루프 작업에 필수적이지 않은 `needs-human` 은 루프를 멈추지 않고 임의로 고치지 않은 채 모아 두었다가 루프 종료 후 사람에게 보고한다. 루프 안의 수정은 원래 작업 범위 안에서만 하고, 루프 기록은 PR 에 남기지 않는다.
 6. **PR** — `dev` 대상, `.github/PULL_REQUEST_TEMPLATE.md` 구조 그대로 채운다. 섹션을 임의로 추가·삭제하지 않는다. 이슈는 `Refs #번호` (닫기 키워드는 `main` 머지 때만 동작한다).
     - **화면(UI·컴포넌트·스타일) 변경이 있으면 `## 스크린샷` 섹션에 변경된 화면 캡처를 이미지로 넣는다.** 글로만 설명하거나 "나중에 첨부"로 두지 않는다.
     - 이미지는 `pr-assets/pr-<PR번호>` 브랜치의 `pr-<PR번호>/` 폴더에 올리고 `![설명](https://github.com/hamkegayo/hamkegayo-next/blob/pr-assets/pr-<PR번호>/pr-<PR번호>/<파일>?raw=true)` 로 참조한다. 이 브랜치는 `dev` 에 머지하지 않는다.
