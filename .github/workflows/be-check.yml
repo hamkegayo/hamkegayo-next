@@ -213,6 +213,12 @@ jobs:
                   declare r record; n bigint;
                   begin
                     for r in select * from migration_ci.row_counts loop
+                      -- #326: 본인 동의 링크 제거로 의도적으로 DROP 한 테이블만 예외 허용
+                      if r.table_schema = 'public'
+                         and r.table_name in ('reservation_consent_tokens') then
+                        continue;
+                      end if;
+
                       if to_regclass(format('%I.%I', r.table_schema, r.table_name)) is null then
                         raise exception '기존 테이블이 사라졌다: %.%', r.table_schema, r.table_name;
                       end if;
