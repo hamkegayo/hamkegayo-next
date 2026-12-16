@@ -68,6 +68,11 @@ export type PlanDetail = {
     endMethod: string | null;
     notifyTarget: string | null;
     shareMedicalInfo: boolean;
+    /**
+     * 대리 예약(보호자 체크) 여부 — user_consent_mode = 'GUARDIAN_CHECK'.
+     * 이용자 본인 동의가 아니라 보호자 체크이므로 서비스 시작 전 본인 확인이 필요하다.
+     */
+    guardianCheck: boolean;
     handover: HandoverPerson | null;
     backupHandover: HandoverPerson | null;
     /** 요청사항·동행 시 주의사항 — 처리방침 제5조 ② [단계 2] 표 (#255) */
@@ -124,6 +129,7 @@ type ServiceRow = {
         end_method: string | null;
         notify_target: string | null;
         share_medical_info: boolean | null;
+        user_consent_mode: string | null;
         handover_name: string | null;
         handover_relation: string | null;
         handover_phone: string | null;
@@ -163,6 +169,8 @@ const SELECT =
     // 확정 후에만 제공되는 단계 2 항목 (#77 · 처리방침 제5조 ②).
     // 인계자는 이용자 본인이 아닌 제3자의 개인정보다.
     "transport_to, transport_home, end_method, notify_target, share_medical_info, " +
+    // 대리 예약(보호자 체크) 구분용 — 파트너가 본인 확인 대상인지 알아야 한다 (처리방침 제10조).
+    "user_consent_mode, " +
     "handover_name, handover_relation, handover_phone, " +
     "backup_handover_name, backup_handover_relation, backup_handover_phone, " +
     // 요청사항·동행 시 주의사항도 단계 2 항목이다 (처리방침 제5조 ② 표, #255).
@@ -250,6 +258,7 @@ function toView(r: ServiceRow): PartnerServiceView {
             endMethod: res?.end_method ?? null,
             notifyTarget: res?.notify_target ?? null,
             shareMedicalInfo: res?.share_medical_info === true,
+            guardianCheck: res?.user_consent_mode === "GUARDIAN_CHECK",
             handover: person(
                 res?.handover_name,
                 res?.handover_relation,

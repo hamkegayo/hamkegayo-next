@@ -165,6 +165,25 @@ $$;
 -- =============================================================
 -- 3. PENDING_USER 차단 제거
 -- =============================================================
+-- 이슈 #326 Constraints: 운영 PENDING_USER 건 처리가 끝나기 전에는
+-- 차단 제거 마이그레이션을 운영에 적용하지 않는다.
+-- 활성(MATCHING) PENDING_USER 가 남아 있으면 차단을 풀 때 본인 동의 없는
+-- 건이 파트너에게 노출되므로 적용을 중단한다. 이미 CANCELLED 인 레거시 행은 통과.
+do $$
+declare
+  v_active int;
+begin
+  select count(*) into v_active
+    from public.reservations
+   where user_consent_status = 'PENDING_USER'
+     and status = 'MATCHING'::public.reservation_status;
+  if v_active > 0 then
+    raise exception
+      'active PENDING_USER reservations remain (%); resolve them before applying #326',
+      v_active;
+  end if;
+end $$;
+
 drop trigger if exists trg_guard_pending_user_consent_matching on public.reservations;
 drop function if exists public.guard_pending_user_consent_matching();
 drop trigger if exists trg_res_apps_pending_consent_guard on public.reservation_applications;
