@@ -145,11 +145,11 @@ jobs:
 
                       이 PR 을 리뷰하라. PR 브랜치는 현재 작업 디렉터리에 체크아웃되어 있다.
                       먼저 체크아웃된 브랜치의 `docs/pr-review-guidelines.md` 를 읽고, 그 문서의 GitHub 문지기 등급 범위·판단 기준·출력 형식·참조 규칙(`AGENTS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.claude/skills/legal-check/SKILL.md`)·공개 저장소 보안 규칙을 그대로 따른다.
-                      위 문서 중 없는 파일이 있으면 나머지로 리뷰하고 요약 코멘트에 없는 파일을 적는다.
+                      `docs/pr-review-guidelines.md` 가 없으면 리뷰를 진행하지 말고 기준 문서 누락을 `[must-fix]` 인라인 코멘트와 요약 코멘트로 알린다. 그 밖의 참조 문서 중 없는 파일이 있으면 나머지로 리뷰하고 요약 코멘트에 없는 파일을 적는다.
 
-                      실행 도구 규칙:
+                      실행 도구 및 기계 계약 규칙:
                       - `gh pr view` 로 PR 본문·연결 이슈를, `gh pr diff` 로 변경점을 확인하고 판단에 꼭 필요한 파일만 Read·Glob·Grep 으로 읽는다.
-                      - 인라인 코멘트는 `mcp__github_inline_comment__create_inline_comment`(confirmed: true)로 남긴다.
+                      - 인라인 코멘트는 `mcp__github_inline_comment__create_inline_comment`(confirmed: true)로 남기며, 본문은 반드시 `[must-fix]` 또는 `[needs-human]` 으로 시작한다(워크플로의 must-fix 집계 단계가 `[must-fix]` 접두어를 센다).
                       - 마지막에 `gh pr comment` 로 첫 줄이 `## 리뷰 요약` 인 요약 코멘트를 정확히 1건 남긴다(워크플로가 이 제목으로 리뷰 실행 여부를 판정한다).
                       - 코드를 수정하거나 커밋하지 않는다. Approve / Request changes 도 하지 않는다.
                   claude_args: |
