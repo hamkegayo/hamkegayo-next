@@ -144,36 +144,14 @@ jobs:
                       HEAD SHA: ${{ steps.pr.outputs.head_sha }}
 
                       이 PR 을 리뷰하라. PR 브랜치는 현재 작업 디렉터리에 체크아웃되어 있다.
+                      먼저 체크아웃된 브랜치의 `docs/pr-review-guidelines.md` 를 읽고, 그 문서의 GitHub 문지기 등급 범위·판단 기준·출력 형식·참조 규칙(`AGENTS.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.claude/skills/legal-check/SKILL.md`)·공개 저장소 보안 규칙을 그대로 따른다.
+                      위 문서 중 없는 파일이 있으면 나머지로 리뷰하고 요약 코멘트에 없는 파일을 적는다.
 
-                      리뷰 기준 (체크아웃된 PR 브랜치의 파일을 먼저 읽고 따른다):
-                      1. `docs/pr-review-guidelines.md` — 등급 정의, 판단 예시, 코멘트 형식. 이 문서가 최우선 기준이다.
-                      2. `AGENTS.md` — 확인 규칙, 작업 흐름, 쓰기 규칙 (범위는 `~` 대신 `-` 표기 등).
-                      3. `.github/PULL_REQUEST_TEMPLATE.md` — PR 본문이 템플릿 구조를 따르는지, 화면 변경 시 스크린샷이 있는지.
-                      4. `.claude/skills/legal-check/SKILL.md` — 결제·환불·요금·예약 순서·개인정보·파트너 업무·사용자 안내 문구를 다루는 변경이면 이 기준으로 검토한다.
-                      위 문서 중 없는 파일이 있으면 나머지로 리뷰하고, 요약 코멘트에 없는 파일을 적는다.
-
-                      진행 방법:
-                      - `gh pr view` 로 PR 본문·연결 이슈를, `gh pr diff` 로 변경점을 확인한다.
-                      - 판단에 꼭 필요한 파일만 Read·Glob·Grep 으로 읽는다.
-
-                      출력 규칙:
-                      - 한국어로 작성한다.
-                      - GitHub 리뷰 에이전트(문지기)는 `[must-fix]` 와 `[needs-human]` 만 인라인 코멘트로 남긴다.
-                        `[should-fix]` 와 `[nit]` 은 1단계 로컬 리뷰 워커가 다루므로 인라인 코멘트를 남기지 않는다.
-                      - 지적은 `mcp__github_inline_comment__create_inline_comment`(confirmed: true)로 해당 라인에 남긴다.
-                      - 인라인 코멘트 본문은 반드시 `[must-fix]` 또는 `[needs-human]` 으로 시작한다.
-                        `[must-fix]` 가 1건이라도 있으면 머지가 차단되므로, 기준 문서의 must-fix 정의에 해당할 때만 쓴다.
-                        약관·처리방침·결제·환불·개인정보 정책처럼 사람이 결정해야 하는 것은 `[needs-human]` 으로 남긴다.
-                      - 이번 PR 범위 밖에서 발견한 사소한 개선은 남기지 않는다. 보안·데이터 손실·결제 오류처럼 심각한 문제나 `needs-human` 기준에 해당하는 경우에만 요약 코멘트에 간단히 적고 "별도 이슈 생성을 권고한다" 고 덧붙이되, 이슈를 직접 만들지 않는다.
-                      - 마지막에 `gh pr comment` 로 요약 코멘트를 정확히 1건 남긴다. 요약 코멘트는 첫 줄을 정확히
-                        `## 리뷰 요약` 으로 시작한다(워크플로가 이 제목으로 리뷰 실행 여부를 판정한다). 등급별 건수
-                        (`must-fix`, `needs-human`) 를 반드시 포함하고, 지적이 없으면 그 사실을 적는다.
+                      실행 도구 규칙:
+                      - `gh pr view` 로 PR 본문·연결 이슈를, `gh pr diff` 로 변경점을 확인하고 판단에 꼭 필요한 파일만 Read·Glob·Grep 으로 읽는다.
+                      - 인라인 코멘트는 `mcp__github_inline_comment__create_inline_comment`(confirmed: true)로 남긴다.
+                      - 마지막에 `gh pr comment` 로 첫 줄이 `## 리뷰 요약` 인 요약 코멘트를 정확히 1건 남긴다(워크플로가 이 제목으로 리뷰 실행 여부를 판정한다).
                       - 코드를 수정하거나 커밋하지 않는다. Approve / Request changes 도 하지 않는다.
-
-                      공개 저장소 주의:
-                      - 이 저장소는 공개 저장소라 코멘트가 외부에 보인다.
-                      - 시크릿·토큰·키 값, 개인 연락처(전화번호·이메일·주소), 운영 데이터(실제 사용자·예약·결제 정보)를 코멘트에 인용하지 않는다.
-                        diff 에 그런 값이 보이면 값은 적지 말고 위치와 문제만 `[must-fix]` 로 지적한다.
                   claude_args: |
                       --model opus --effort medium --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Glob,Grep"
 
