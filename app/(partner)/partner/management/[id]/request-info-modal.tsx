@@ -101,6 +101,13 @@ export function RequestInfoModal({
                 <p className="text-foreground mt-5 text-sm font-bold">
                     수행 조건
                 </p>
+                {cond.guardianCheck && (
+                    <p className="text-foreground mt-1 text-sm font-semibold">
+                        대리 예약(보호자 체크) — 서비스 시작 전 이용자 본인에게
+                        동행·민감정보 제공 및 진료 내용 전달 의사를 직접 확인해
+                        주세요.
+                    </p>
+                )}
                 <div className="divide-border mt-1 divide-y">
                     <Row label="병원까지" value={transport(cond.transportTo)} />
                     <Row
@@ -127,13 +134,20 @@ export function RequestInfoModal({
                                 : MISSING
                         }
                     />
-                    {/* 약관 제8조 — 동의가 없으면 보호자에게 진료 내용을 전달하지 않는다 */}
+                    {/*
+                     * 약관 제8조 — 이용자(SELF) 동의가 없으면 보호자에게 진료 내용을 전달하지 않는다.
+                     * 대리 예약(GUARDIAN_CHECK)은 처리방침 제10조 ②·④ 에 따라 서비스 전 본인 확인 대상이다.
+                     */}
                     <Row
                         label="진료정보 전달"
                         value={
-                            cond.shareMedicalInfo
-                                ? "보호자에게 전달 동의"
-                                : "전달 불가 (이용자 미동의)"
+                            cond.guardianCheck
+                                ? cond.shareMedicalInfo
+                                    ? "보호자 요청 (이용자 본인 확인 필요)"
+                                    : "전달 안 함"
+                                : cond.shareMedicalInfo
+                                  ? "보호자에게 전달 동의"
+                                  : "전달 불가 (이용자 미동의)"
                         }
                     />
                     <Row label="결과보고" value={REPORT_CHANNEL} />

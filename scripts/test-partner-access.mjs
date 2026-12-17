@@ -18,7 +18,6 @@
 //
 // 멱등: code 가 TEST-66 으로 시작하는 예약과 전용 테스트 파트너만 지운다.
 
-import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -373,106 +372,74 @@ async function main() {
         unconsentedList.error?.message ?? unconsentedDetail.error?.message,
     );
 
-    // #306: 대리 예약의 이용자 본인 동의 대기(처리방침 제10조 ①②) 건은 단계 1 목록·상세·일치 여부에서 빠지고,
-    // 지원도 막힌다. 본인 동의가 확정되면(서버 전용 RPC) 거동·인지 상태와 함께 다시 보인다.
-    const pendingId = await seedReservation(
+    // #326: 보호자 동의 체크(GUARDIAN_CHECK) 대리 예약은 본인 확인 대기 없이 바로 파트너에게 노출되고
+    // 지원도 받을 수 있다. 거동·인지 상태는 예약 화면의 매칭 전 건강정보 동의(제5조)로 함께 보인다.
+    const guardianId = await seedReservation(
         customer.id,
-        `${CODE_PREFIX}-PENDINGUSER`,
+        `${CODE_PREFIX}-GUARDIANCHECK`,
         {
-            user_consent_mode: "USER_DIRECT",
-            user_consent_status: "PENDING_USER",
-            user_consent_requested_at: new Date().toISOString(),
-            pre_matching_health_consented_at: null,
-            pre_matching_health_consent_version: null,
+            user_consent_mode: "GUARDIAN_CHECK",
+            user_consent_status: "CONFIRMED",
+            user_consent_confirmed_at: new Date().toISOString(),
+            proxy_authority_version: "2026-09-06",
             share_medical_info: false,
         },
     );
-    const pendingList = await partnerClient.rpc(
+    const guardianList = await partnerClient.rpc(
         "partner_list_open_reservations",
         { p_limit: 200 },
     );
-    check(
-        "본인 동의 대기 예약은 파트너 목록에 없음 (제10조 ①②, #306)",
-        !pendingList.error &&
-            !(pendingList.data ?? []).some((r) => r.id === pendingId),
-        pendingList.error?.message,
+    const guardianRow = (guardianList.data ?? []).find(
+        (r) => r.id === guardianId,
     );
-    const pendingDetail = await partnerClient.rpc(
+    check(
+        "GUARDIAN_CHECK 대리 예약은 파트너 목록에 거동·인지 상태와 함께 바로 노출됨 (#326)",
+        !guardianList.error &&
+            !!guardianRow &&
+            guardianRow.mobility_status === "부축 필요" &&
+            guardianRow.cognitive_status === "의사소통 원활",
+        guardianList.error?.message,
+    );
+    const guardianDetail = await partnerClient.rpc(
         "partner_get_open_reservation",
-        { p_id: pendingId },
+        { p_id: guardianId },
     );
     check(
-        "본인 동의 대기 예약 상세는 거절됨",
-        !!pendingDetail.error && pendingDetail.error.code === "42501",
-        pendingDetail.error?.message,
+        "GUARDIAN_CHECK 대리 예약 상세를 파트너가 열 수 있음",
+        !guardianDetail.error && (guardianDetail.data ?? []).length === 1,
+        guardianDetail.error?.message,
     );
-    const pendingMatch = await partnerClient.rpc(
+    const guardianMatch = await partnerClient.rpc(
         "partner_open_reservation_matches",
-        { p_ids: [pendingId] },
+        { p_ids: [guardianId] },
     );
     check(
-        "본인 동의 대기 예약은 일치 여부 조회에도 없음",
-        !pendingMatch.error && (pendingMatch.data ?? []).length === 0,
-        pendingMatch.error?.message,
+        "GUARDIAN_CHECK 대리 예약은 일치 여부 조회에도 나옴",
+        !guardianMatch.error && (guardianMatch.data ?? []).length === 1,
+        guardianMatch.error?.message,
     );
-    const pendingApply = await partnerClient
+    const guardianApply = await partnerClient
         .from("reservation_applications")
         .insert({
-            reservation_id: pendingId,
+            reservation_id: guardianId,
             partner_id: partner.id,
             status: "ACCEPTED",
         });
     check(
-        "본인 동의 대기 예약에는 파트너가 지원할 수 없음",
-        !!pendingApply.error,
-        pendingApply.error?.message,
+        "GUARDIAN_CHECK 대리 예약에 파트너가 지원할 수 있음",
+        !guardianApply.error,
+        guardianApply.error?.message,
     );
-    const pendingNotify = await admin.rpc("notify_partners_new_request", {
-        p_reservation: pendingId,
+    const guardianNotify = await admin.rpc("notify_partners_new_request", {
+        p_reservation: guardianId,
         p_day_kind: "WEEKDAY",
         p_title: "t",
         p_body: "b",
     });
     check(
-        "본인 동의 대기 예약은 새 요청 알림 대상이 아님",
-        !pendingNotify.error && (pendingNotify.data ?? []).length === 0,
-        pendingNotify.error?.message,
-    );
-
-    // 본인 동의 확정(service_role 전용 RPC) 후에는 목록·상세에 거동·인지 상태가 함께 보인다.
-    const tokenHash = createHash("sha256")
-        .update(`${CODE_PREFIX}-token`)
-        .digest("hex");
-    await admin.from("reservation_consent_tokens").insert({
-        reservation_id: pendingId,
-        token_hash: tokenHash,
-        expires_at: new Date(Date.now() + 3600_000).toISOString(),
-    });
-    const submitted = await admin.rpc("submit_user_consent", {
-        p_token_hash: tokenHash,
-        p_birth: "1948-05-11",
-        p_phone_last4: "6666",
-        p_agree_health: true,
-        p_share_medical: false,
-        p_policy_version: "2026-09-06",
-    });
-    check(
-        "본인 확인 후 동의가 확정됨",
-        !submitted.error && submitted.data?.[0]?.result === "OK",
-        submitted.error?.message,
-    );
-    const afterList = await partnerClient.rpc(
-        "partner_list_open_reservations",
-        {
-            p_limit: 200,
-        },
-    );
-    const afterRow = (afterList.data ?? []).find((r) => r.id === pendingId);
-    check(
-        "본인 동의 완료 후에는 목록에 거동·인지 상태와 함께 노출됨",
-        !!afterRow &&
-            afterRow.mobility_status === "부축 필요" &&
-            afterRow.cognitive_status === "의사소통 원활",
+        "GUARDIAN_CHECK 대리 예약도 새 요청 알림 대상 조회가 막히지 않음",
+        !guardianNotify.error,
+        guardianNotify.error?.message,
     );
 
     // =============================================================

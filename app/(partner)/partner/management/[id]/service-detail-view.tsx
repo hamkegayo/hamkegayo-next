@@ -458,6 +458,22 @@ export function ServiceDetailView({
                     상황과 다르면 운영센터에 확인합니다.
                 </p>
 
+                {/*
+                 * 대리 예약(보호자 체크) — 이용자 본인 동의가 서비스 안에 없다.
+                 * 처리방침 제10조 ②·④ 에 따라 서비스 시작 전 이용자 본인에게
+                 * 동행·민감정보 제공 및 진료 내용 전달 의사를 직접 확인한다.
+                 */}
+                {cond.guardianCheck && (
+                    <p
+                        role="note"
+                        className="border-border bg-muted text-foreground mt-4 rounded-xl border px-4 py-3 text-sm font-semibold"
+                    >
+                        대리 예약(보호자 체크) — 서비스 시작 전 이용자 본인에게
+                        동행·민감정보 제공 및 진료 내용 전달 의사를 직접 확인해
+                        주세요.
+                    </p>
+                )}
+
                 <div className="divide-border mt-5 grid gap-x-10 divide-y md:grid-cols-2 md:divide-y-0">
                     <div className="divide-border divide-y">
                         <PlanRow
@@ -491,18 +507,25 @@ export function ServiceDetailView({
                             }
                         />
                         {/*
-                         * 약관 제8조 ①·대응카드 16 — 이용자가 동의하지 않았으면
+                         * 약관 제8조 ①·대응카드 16 — 이용자(SELF)가 동의하지 않았으면
                          * 보호자에게 진료 내용을 전달하지 않는다.
+                         * 대리 예약(GUARDIAN_CHECK)은 보호자 체크만 있고 이용자 본인 동의가
+                         * 서비스 안에 없다. 처리방침 제10조 ②·④ 에 따라 서비스 시작 전
+                         * 이용자 본인에게 직접 확인해야 하므로 "동의"로 표시하지 않는다.
                          */}
                         <PlanRow
                             label="진료정보 전달"
                             value={
-                                cond.shareMedicalInfo
-                                    ? "보호자에게 전달 동의"
-                                    : "전달 불가 (이용자 미동의)"
+                                cond.guardianCheck
+                                    ? cond.shareMedicalInfo
+                                        ? "보호자 요청 (이용자 본인 확인 필요)"
+                                        : "전달 안 함"
+                                    : cond.shareMedicalInfo
+                                      ? "보호자에게 전달 동의"
+                                      : "전달 불가 (이용자 미동의)"
                             }
                             valueClass={
-                                cond.shareMedicalInfo
+                                cond.shareMedicalInfo && !cond.guardianCheck
                                     ? undefined
                                     : "text-destructive"
                             }
