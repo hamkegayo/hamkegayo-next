@@ -19,7 +19,7 @@
 - **적용일 기록**: `begin_checkout` 은 예전에 `/reservation` 진입에서 발생했고, 이제 인트로 클릭에서 발생한다.
   Purchase 는 이번에 새로 생겼다. 광고 보고서에서 전후를 비교할 때 이 적용일 전후로 기준이 바뀐다는 점을 참고한다.
 - `contact` 의 `method` 는 `phone` / `kakao` / `email`, `location` 은 버튼 위치다
-  (`home_hero`, `home_cta`, `opening_popup`, `service_faq`, `faq_cta`, `footer`, `phone_modal`, `mypage_support`, `refund_policy`).
+  (`home_hero`, `home_cta`, `opening_popup`, `service_faq`, `faq_cta`, `footer`, `phone_modal`, `mypage_support`, `refund_policy`, `review_consent`).
 - `reservation_cta_click` 의 `location` 은 `header`, `mobile_nav`, `home_hero`, `home_how_to_use`, `home_cta`,
   `opening_popup`, `service_plans`, `service_faq`, `mypage_empty`, `mypage_coupons`, `mypage_support` 다.
 - `purchase` / `Purchase` 의 금액은 PG 승인 금액(포인트·쿠폰 할인 후)이고, 결제 건당 1회만 나간다.

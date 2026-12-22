@@ -1,5 +1,4 @@
 import { COMPANY } from "@/lib/legal/company";
-import { ContactLink } from "@/components/contact/contact-link";
 
 export default function PartnerEvidenceNoticePage() {
     return (
@@ -28,26 +27,28 @@ export default function PartnerEvidenceNoticePage() {
                 보관한 후 파기합니다. 인증된 자격·경력 정보와 인증 상태는 원본
                 파기와 별도로 파트너 활동 중 필요한 기간 유지합니다.
             </p>
+            {/*
+              추적 제외(#336): 파트너 화면에서 연결되는 파트너 대상 안내라, 여기서의 문의 클릭을
+              고객 문의 전환(GA4 contact · Meta Contact)으로 집계하면 광고 전환이 오염된다.
+              그래서 ContactLink 가 아닌 일반 링크를 쓴다.
+            */}
             <p>
                 이의신청은 My 프로필의 해당 자료에서 접수하거나 아래 문의처로
                 연락해 주세요. 자료 또는 계정 삭제 시 파일은 파기 대기 목록에
                 등록하며, 저장에 연결되지 않은 파일은 하루 뒤 파기 대상입니다.
                 이의신청과 열람·정정·삭제·동의 철회 요청은 이메일{" "}
-                <ContactLink
-                    href={`mailto:${COMPANY.email}`}
-                    location="partner_evidence_notice"
-                    className="underline"
-                >
+                <a href={`mailto:${COMPANY.email}`} className="underline">
                     {COMPANY.email}
-                </ContactLink>{" "}
+                </a>{" "}
                 또는{" "}
-                <ContactLink
+                <a
                     href={COMPANY.kakaoUrl}
-                    location="partner_evidence_notice"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="underline"
                 >
                     카카오톡 채널({COMPANY.kakao})
-                </ContactLink>
+                </a>
                 로 접수할 수 있습니다.
             </p>
             <p>
