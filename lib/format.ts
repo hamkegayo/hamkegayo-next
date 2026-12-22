@@ -141,6 +141,23 @@ export function formatPhoneNumber(value: string): string {
 }
 
 /**
+ * 화면 표기용 연락처 포맷 (#335) — 입력이 어떤 형태든 읽기 쉽게 보여준다.
+ *  휴대폰(010 등 10-11자리)은 3-4-4 / 3-3-4 로 나누고, 그 밖의 형식(지역번호·국제번호 등)은 입력 그대로 둔다.
+ *  비어 있으면 빈 문자열.
+ */
+export function formatContactPhone(raw: string | null | undefined): string {
+    const s = (raw ?? "").trim();
+    const d = s.replace(/\D/g, "");
+    if (!d) return "";
+    if (/^01\d{8,9}$/.test(d)) {
+        return d.length === 10
+            ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`
+            : `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+    }
+    return s;
+}
+
+/**
  * 카드 번호 자동 하이픈 포맷.
  * 숫자만 추출해 최대 16자리로 자르고 4자리마다 "-"를 넣는다.
  *  예) "1234123412341234" → "1234-1234-1234-1234"

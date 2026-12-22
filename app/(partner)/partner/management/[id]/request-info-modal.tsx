@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 
+import { CustomerPhoneLink } from "@/components/contact/customer-phone-link";
 import { Modal } from "@/components/ui/modal";
 import {
     END_METHOD_LABEL,
@@ -16,7 +17,7 @@ import type { PartnerServiceView } from "../../../_lib/services.server";
 
 const MISSING = "정보 없음";
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <div className="flex gap-4 py-2 text-sm">
             <span className="text-muted-foreground w-24 shrink-0 font-semibold">
@@ -95,6 +96,41 @@ export function RequestInfoModal({
                                 .filter(Boolean)
                                 .join(" · ") || MISSING
                         }
+                    />
+                </div>
+
+                {/* 확정 후 단계 2 연락 정보 — 처리방침 제5조 ② [단계 2] (#335) */}
+                <p className="text-foreground mt-5 text-sm font-bold">
+                    연락처·출발지
+                </p>
+                <div className="divide-border mt-1 divide-y">
+                    <Row
+                        label="이용자 연락처"
+                        value={
+                            <CustomerPhoneLink
+                                phone={service.contact.patientPhone}
+                                label="이용자 연락처"
+                                fallback={MISSING}
+                            />
+                        }
+                    />
+                    <Row
+                        label="예약자"
+                        value={service.contact.guardianName ?? MISSING}
+                    />
+                    <Row
+                        label="예약자 연락처"
+                        value={
+                            <CustomerPhoneLink
+                                phone={service.contact.guardianPhone}
+                                label="예약자 연락처"
+                                fallback={MISSING}
+                            />
+                        }
+                    />
+                    <Row
+                        label="출발지 상세"
+                        value={service.contact.departAddress ?? MISSING}
                     />
                 </div>
 
