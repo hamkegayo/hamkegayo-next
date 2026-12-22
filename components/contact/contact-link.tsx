@@ -10,7 +10,9 @@ import { PhoneContactLink } from "@/components/contact/phone-contact-link";
 /**
  * 문의 창구(전화·카카오톡·이메일)로 연결하는 공통 링크 (#336).
  *
- *  `tel:` · 카카오톡 채널(COMPANY.kakaoUrl) · `mailto:` 링크는 전부 이 컴포넌트로 만든다.
+ *  고객 문의 전환을 측정할 `tel:` · 카카오톡 채널(COMPANY.kakaoUrl) · `mailto:` 링크에 쓴다.
+ *  파트너 대상 안내(partner-evidence-notice)·토큰 결제 화면(`/pay/*`)·예약 흐름 안 링크는
+ *  고객 문의 전환 수치를 오염시키지 않도록 의도적으로 제외한다(각 파일에 사유 주석).
  *  클릭하면 GA4 `contact` · Pixel `Contact` 를 보내며, 채널은 href 에서 정한다.
  *
  *    tel:     → method "phone"
