@@ -31,12 +31,21 @@ export function qrPathData(text: string): { size: number; d: string } {
  *  행렬을 계산해 SVG 로 그린다 — 외부 QR 이미지 API 를 부르지 않으므로
  *  번호가 제3자에게 전송되지 않고 오프라인에서도 보인다.
  */
-export function PhoneQrCode({ className }: { className?: string }) {
-    const { size, d } = useMemo(() => qrPathData(`tel:${COMPANY.tel}`), []);
+export function PhoneQrCode({
+    className,
+    tel = COMPANY.tel,
+    label = "고객센터 전화번호",
+}: {
+    className?: string;
+    /** 기본은 고객센터. 이용자·보호자 연락처(#335)는 숫자만 남긴 번호를 넘긴다 */
+    tel?: string;
+    label?: string;
+}) {
+    const { size, d } = useMemo(() => qrPathData(`tel:${tel}`), [tel]);
     return (
         <svg
             role="img"
-            aria-label={`고객센터 전화번호 ${COMPANY.tel} QR 코드`}
+            aria-label={`${label} ${tel} QR 코드`}
             viewBox={`0 0 ${size} ${size}`}
             data-testid="phone-qr-code"
             className={cn("block bg-white", className)}

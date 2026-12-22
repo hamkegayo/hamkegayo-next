@@ -225,3 +225,73 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
         );
     });
 });
+
+describe("PhoneContactLink — 고객 연락처 모드 (#335)", () => {
+    const person = () =>
+        resolveAnchor(
+            createElement(
+                PhoneContactLink,
+                { href: "tel:01011112222", contactLabel: "이용자 연락처" },
+                "010-1111-2222",
+            ),
+        );
+
+    it("contactLabel 은 DOM 속성으로 새지 않는다", () => {
+        const m = renderToStaticMarkup(
+            createElement(
+                PhoneContactLink,
+                { href: "tel:01011112222", contactLabel: "이용자 연락처" },
+                "010-1111-2222",
+            ),
+        );
+        expect(m).toBe('<a href="tel:01011112222">010-1111-2222</a>');
+    });
+    it("PC: 모달을 고객센터가 아니라 그 번호로 연다", () => {
+        stubPointer(false);
+        const e = click();
+        person().props.onClick(e);
+        expect(e.preventDefault).toHaveBeenCalledTimes(1);
+        const s = getPhoneContactModal();
+        expect(s.open).toBe(true);
+        expect(s.target).toEqual({
+            tel: "01011112222",
+            display: "010-1111-2222",
+            label: "이용자 연락처",
+        });
+        expect(s.target?.tel).not.toBe(COMPANY.tel);
+    });
+    it("PC 에서 고객센터 링크는 target 이 없다", () => {
+        stubPointer(false);
+        resolveAnchor(
+            createElement(PhoneContactLink, {}, "고객센터"),
+        ).props.onClick(click());
+        expect(getPhoneContactModal().target).toBeNull();
+    });
+    it("모바일: tel: 기본 동작을 두고 모달을 열지 않는다", () => {
+        stubPointer(true);
+        const e = click();
+        person().props.onClick(e);
+        expect(e.preventDefault).not.toHaveBeenCalled();
+        expect(getPhoneContactModal().open).toBe(false);
+    });
+    it("고객센터 문의 집계(trackContact)를 호출하지 않는다", () => {
+        stubPointer(false);
+        person().props.onClick(click());
+        expect(trackContact).not.toHaveBeenCalled();
+    });
+});
+
+describe("PhoneQrCode — 고객 번호 (#335)", () => {
+    it("넘긴 번호의 tel: 을 인코딩하고 라벨을 쓴다", () => {
+        const m = renderToStaticMarkup(
+            createElement(PhoneQrCode, {
+                tel: "01011112222",
+                label: "이용자 연락처",
+            }),
+        );
+        expect(m).toContain('aria-label="이용자 연락처 01011112222 QR 코드"');
+        expect(m).not.toContain(COMPANY.tel);
+        expect(m).toContain(`d="${qrPathData("tel:01011112222").d}"`);
+        expect(m).not.toContain(`d="${qrPathData(`tel:${COMPANY.tel}`).d}"`);
+    });
+});

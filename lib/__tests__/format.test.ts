@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    formatContactPhone,
     kstCompactDate,
     kstDate,
     kstDateTime,
@@ -35,5 +36,16 @@ describe("KST 포맷 (서버 UTC 기준)", () => {
     it("이용일 요일은 시간대와 무관하게 날짜로 판정한다", () => {
         expect(weekdayOf("2026-10-05")).toBe("월");
         expect(weekdayOf("2026-10-04")).toBe("일");
+    });
+});
+
+describe("formatContactPhone (#335)", () => {
+    it("휴대폰은 하이픈으로 나누고 그 밖의 형식은 그대로 둔다", () => {
+        expect(formatContactPhone("01011112222")).toBe("010-1111-2222");
+        expect(formatContactPhone(" 010-1111-2222 ")).toBe("010-1111-2222");
+        expect(formatContactPhone("0101112222")).toBe("010-111-2222");
+        expect(formatContactPhone("0212345678")).toBe("0212345678");
+        expect(formatContactPhone("")).toBe("");
+        expect(formatContactPhone(null)).toBe("");
     });
 });

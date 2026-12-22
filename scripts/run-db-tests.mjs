@@ -163,6 +163,10 @@ export const SUITES = [
             node("test-direct-assignment-concurrency.mjs"),
         ],
     ],
+    [
+        "관리자·파트너 예약 상세 고객 연락 정보 접근 경계 · 단계 2 열람 기간 (#335)",
+        [sql("test-reservation-contact-access.sql")],
+    ],
     ["정산 계좌 열람 통제 (#51)", [npm("test:payout")]],
     [
         "이메일 인증 연락처 변경 · 목적/대상/일회 소비 (#64)",
