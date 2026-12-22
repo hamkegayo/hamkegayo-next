@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import Link from "next/link";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 
 import { Section } from "./section";
 
@@ -77,12 +77,12 @@ export function HowToUse() {
                 ))}
             </div>
             <div className="mt-8 flex justify-center">
-                <Link
-                    href="/reservation"
+                <ReservationCtaLink
+                    location="home_how_to_use"
                     className="bg-brand text-brand-foreground hover:bg-brand/90 rounded-lg px-6 py-3 text-sm font-bold transition-colors"
                 >
                     서비스 예약하기
-                </Link>
+                </ReservationCtaLink>
             </div>
         </Section>
     );

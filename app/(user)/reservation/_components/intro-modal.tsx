@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
-import { trackInitiateCheckout } from "@/lib/analytics";
+import { trackCheckoutStart } from "@/lib/analytics";
 import { useReservationStore } from "../_store/reservation-store";
 
 const LIMITS = [
@@ -19,6 +19,8 @@ const LIMITS = [
 export function IntroModal() {
     const confirmIntro = useReservationStore((s) => s.confirmIntro);
     const [agreed, setAgreed] = useState(false);
+    // 연속 클릭으로 시작 이벤트가 두 번 나가지 않게 한다
+    const startTracked = useRef(false);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -66,7 +68,11 @@ export function IntroModal() {
                     type="button"
                     disabled={!agreed}
                     onClick={() => {
-                        trackInitiateCheckout();
+                        // GA begin_checkout 과 Pixel InitiateCheckout 의 공통 시작 시점 (#336)
+                        if (!startTracked.current) {
+                            startTracked.current = true;
+                            trackCheckoutStart();
+                        }
                         confirmIntro();
                     }}
                     className={cn(

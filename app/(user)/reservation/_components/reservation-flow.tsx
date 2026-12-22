@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
-import { trackBeginCheckoutGA } from "@/lib/analytics";
 import { useReservationStore } from "../_store/reservation-store";
 import { resumeReservation } from "../_actions/payment";
 import { paymentErrorMessage, resumeStepFor } from "../_lib/flow-branch";
@@ -155,12 +154,6 @@ export function ReservationFlow() {
         if (enteredFinished && !resuming)
             useReservationStore.getState().reset();
     }, [enteredFinished, resuming]);
-
-    // 예약 플로우 진입 시 1회 GA begin_checkout 전송
-    // (Pixel InitiateCheckout 은 인트로 "예약 시작하기" 클릭에서 발송)
-    useEffect(() => {
-        trackBeginCheckoutGA();
-    }, []);
 
     // 단계 이동 또는 인트로 모달 닫힘 직후 상단 스크롤 + 단계 제목 포커스
     useEffect(() => {

@@ -7,8 +7,9 @@
  *  - 개인정보(이름·이메일·전화·주소·병원명·환자/보호자 정보·생년월일·성별·진료 내용·
  *    예약 상세·리포트·결제/카드 정보)는 파라미터로 절대 전송하지 않는다.
  *    (고급 매칭은 개인정보처리방침 정비 후 별도 도입 예정 — 현재 미적용)
- *  - 결제가 완결되는 지점이 없으므로 Purchase 이벤트는 보내지 않는다.
+ *  - 결제 승인 완료 이벤트(GA4 purchase / Pixel Purchase)는 보류 상태라 보내지 않는다.
  *  - 기존 GA4 호출은 유지하고, 같은 지점에 Meta Pixel 호출을 나란히 둔다.
+ *  - 이벤트 파라미터에는 채널(method)·버튼 위치(location)·상품 코드·금액 같은 비식별 값만 넣는다.
  */
 import { PLAN_INFO, type PlanCode } from "@/lib/reservation";
 import { isConsentGranted } from "@/lib/consent";
@@ -83,13 +84,14 @@ export function trackSignUp(): void {
     pixel("CompleteRegistration");
 }
 
-/** 예약 진입 시 GA begin_checkout (Pixel InitiateCheckout 은 인트로 확인에서 별도) */
-export function trackBeginCheckoutGA(): void {
+/**
+ * 예약 시작 — 인트로 모달 "예약 시작하기" 클릭 시점(#336).
+ * GA begin_checkout 과 Pixel InitiateCheckout 을 같은 동작에서 한 번씩 보내
+ * 두 도구의 시작 기준을 맞춘다. (예전에는 GA 가 /reservation 진입, Pixel 이 이 클릭이었다.)
+ * 적용일 이후로는 begin_checkout 수치가 낮아질 수 있으니 광고 보고서 비교 시 참고한다.
+ */
+export function trackCheckoutStart(): void {
     gaEvent("begin_checkout");
-}
-
-/** "예약 시작하기"(인트로 확인) 클릭 — Pixel InitiateCheckout */
-export function trackInitiateCheckout(): void {
     pixel("InitiateCheckout", { num_items: 1 });
 }
 
@@ -136,8 +138,53 @@ export function trackReservationComplete(
     pixel("Lead", params);
 }
 
-/** 문의 버튼 클릭 (전화 상담 / 고객센터) */
-export function trackContact(method?: "phone" | "support"): void {
-    gaEvent("contact", method ? { method } : undefined);
-    pixel("Contact");
+/** 문의 채널 — GA4 contact 의 method 값 */
+export type ContactMethod = "phone" | "kakao" | "email";
+
+/**
+ * 문의·예약 버튼이 놓인 위치. 새 위치를 쓰려면 여기에 먼저 추가한다
+ * (자유 문자열을 받으면 GA4 맞춤 측정기준이 흩어진다).
+ */
+export type ContactLocation =
+    | "home_hero"
+    | "home_cta"
+    | "opening_popup"
+    | "service_faq"
+    | "faq_cta"
+    | "footer"
+    | "phone_modal"
+    | "mypage_support"
+    | "refund_policy"
+    | "review_consent";
+
+export type ReservationCtaLocation =
+    | "header"
+    | "mobile_nav"
+    | "home_hero"
+    | "home_how_to_use"
+    | "home_cta"
+    | "opening_popup"
+    | "service_plans"
+    | "service_faq"
+    | "mypage_empty"
+    | "mypage_coupons"
+    | "mypage_support";
+
+/**
+ * 문의 버튼 클릭. 이벤트 이름(GA4 contact · Pixel Contact)은 유지하고 파라미터만 늘렸다(#336).
+ *  - method   phone / kakao / email
+ *  - location 버튼이 놓인 위치
+ * Pixel 에는 같은 값을 커스텀 파라미터로 전달한다.
+ */
+export function trackContact(
+    method: ContactMethod,
+    location: ContactLocation,
+): void {
+    gaEvent("contact", { method, location });
+    pixel("Contact", { method, location });
+}
+
+/** 예약하기(/reservation) CTA 클릭 — 어떤 버튼에서 예약으로 넘어갔는지 구분한다 (#336) */
+export function trackReservationCta(location: ReservationCtaLocation): void {
+    gaEvent("reservation_cta_click", { location });
 }

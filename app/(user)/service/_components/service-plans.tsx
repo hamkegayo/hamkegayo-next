@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import Link from "next/link";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 
 import { Section } from "@/app/(user)/_components/home/section";
 
@@ -107,12 +107,12 @@ function PlanCard({ plan }: { plan: Plan }) {
                 </span>
             </p>
 
-            <Link
-                href="/reservation"
+            <ReservationCtaLink
+                location="service_plans"
                 className="bg-brand text-brand-foreground hover:bg-brand/90 mt-5 block w-full rounded-xl px-4 py-3 text-center text-sm font-bold transition-colors"
             >
                 {plan.cta}
-            </Link>
+            </ReservationCtaLink>
         </div>
     );
 }

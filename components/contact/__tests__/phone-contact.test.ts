@@ -12,7 +12,7 @@ vi.mock("@/lib/analytics", () => ({ trackContact: vi.fn() }));
 
 import { trackContact } from "@/lib/analytics";
 import { COMPANY } from "@/lib/legal/company";
-import { ContactLink } from "@/app/(user)/_components/home/contact-link";
+import { ContactLink } from "../contact-link";
 import { PhoneContactLink } from "../phone-contact-link";
 import { PhoneQrCode, qrPathData } from "../phone-qr-code";
 import {
@@ -161,27 +161,27 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
                 Contact,
                 {
                     href: `tel:${COMPANY.tel}`,
-                    method: "phone",
+                    location: "home_hero",
                 },
                 "전화 상담",
             ),
         );
 
-    it("PC: trackContact('phone') 1회 + preventDefault + 모달 오픈", () => {
+    it("PC: trackContact('phone', location) 1회 + preventDefault + 모달 오픈", () => {
         stubPointer(false);
         const e = click();
         tel().props.onClick(e);
         expect(trackContact).toHaveBeenCalledTimes(1);
-        expect(trackContact).toHaveBeenCalledWith("phone");
+        expect(trackContact).toHaveBeenCalledWith("phone", "home_hero");
         expect(e.preventDefault).toHaveBeenCalledTimes(1);
         expect(getPhoneContactModal().open).toBe(true);
     });
-    it("모바일: trackContact('phone') 1회, 모달 미오픈", () => {
+    it("모바일: trackContact('phone', location) 1회, 모달 미오픈", () => {
         stubPointer(true);
         const e = click();
         tel().props.onClick(e);
         expect(trackContact).toHaveBeenCalledTimes(1);
-        expect(trackContact).toHaveBeenCalledWith("phone");
+        expect(trackContact).toHaveBeenCalledWith("phone", "home_hero");
         expect(e.preventDefault).not.toHaveBeenCalled();
         expect(getPhoneContactModal().open).toBe(false);
     });
@@ -192,8 +192,7 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
                 Contact,
                 {
                     href: COMPANY.kakaoUrl,
-                    method: "support",
-                    external: true,
+                    location: "faq_cta",
                 },
                 "카카오톡",
             ),
@@ -205,9 +204,22 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
         });
         const e = click();
         a.props.onClick(e);
-        expect(trackContact).toHaveBeenCalledWith("support");
+        expect(trackContact).toHaveBeenCalledWith("kakao", "faq_cta");
         expect(e.preventDefault).not.toHaveBeenCalled();
         expect(getPhoneContactModal().open).toBe(false);
+    });
+    it("mailto: 링크는 email 채널로 보내고 새 탭으로 열지 않는다", () => {
+        stubPointer(false);
+        const a = resolveAnchor(
+            createElement(
+                Contact,
+                { href: `mailto:${COMPANY.email}`, location: "footer" },
+                "이메일",
+            ),
+        );
+        expect(a.props).not.toHaveProperty("target");
+        a.props.onClick(click());
+        expect(trackContact).toHaveBeenCalledWith("email", "footer");
     });
     it("버튼 마크업에 전화번호 텍스트가 섞이지 않는다", () => {
         const m = renderToStaticMarkup(
@@ -215,7 +227,7 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
                 Contact,
                 {
                     href: `tel:${COMPANY.tel}`,
-                    method: "phone",
+                    location: "home_hero",
                 },
                 "전화 상담",
             ),

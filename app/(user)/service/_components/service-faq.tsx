@@ -7,7 +7,8 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Section } from "@/app/(user)/_components/home/section";
 import { COMPANY } from "@/lib/legal/company";
-import { ContactLink } from "@/app/(user)/_components/home/contact-link";
+import { ContactLink } from "@/components/contact/contact-link";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 
 import { SERVICE_FAQS } from "@/lib/content/faq";
 import { FaqAnswer } from "@/components/content/faq-answer";
@@ -95,15 +96,15 @@ function BookingCta() {
                 서비스 제공시간은 매일 07:00~19:00이며 주말·공휴일을 포함합니다.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-                <Link
-                    href="/reservation"
+                <ReservationCtaLink
+                    location="service_faq"
                     className="bg-brand text-brand-foreground hover:bg-brand/90 rounded-lg px-6 py-3 text-sm font-bold transition-colors"
                 >
                     동행 예약하기
-                </Link>
+                </ReservationCtaLink>
                 <ContactLink
                     href={`tel:${COMPANY.tel}`}
-                    method="phone"
+                    location="service_faq"
                     className="border-border bg-background text-foreground hover:bg-muted rounded-lg border px-6 py-3 text-sm font-bold transition-colors"
                 >
                     전화 상담 받기
