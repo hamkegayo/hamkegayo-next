@@ -77,12 +77,17 @@ export const EMPTY_TOUCH: FirstTouch = {
     first_seen_at: null,
 };
 
-/** 제어 문자를 지우고 길이를 자른다. 비면 null */
+/**
+ * 제어 문자를 지우고 길이를 자른다. 비면 null.
+ * DB 체크 제약(char_length 1-100, `!~ '[[:cntrl:]]'`)과 같은 기준이다:
+ *  - \p{Cc} 로 C0·DEL·C1 제어 문자를 모두 지운다.
+ *  - 코드 포인트 단위로 자른다(UTF-16 단위로 자르면 서로게이트 쌍이 끊겨 DB 가 거부할 수 있다).
+ */
 function cleanText(value: unknown, max: number): string | null {
     if (typeof value !== "string") return null;
-    const stripped = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+    const stripped = value.replace(/\p{Cc}/gu, "").trim();
     if (!stripped) return null;
-    return stripped.slice(0, max);
+    return Array.from(stripped).slice(0, max).join("");
 }
 
 function cleanClickId(value: unknown): string | null {

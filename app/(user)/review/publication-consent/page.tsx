@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ContactLink } from "@/components/contact/contact-link";
 import { COMPANY } from "@/lib/legal/company";
 import { REVIEW_PUBLICATION } from "@/lib/legal/review-publication";
 
@@ -38,13 +39,21 @@ export default function ReviewPublicationConsentPage() {
             ))}
             <p className="text-sm">
                 담당자: {COMPANY.privacyOfficer} ·{" "}
-                <a className="underline" href={`mailto:${COMPANY.email}`}>
+                <ContactLink
+                    className="underline"
+                    href={`mailto:${COMPANY.email}`}
+                    location="review_consent"
+                >
                     {COMPANY.email}
-                </a>
+                </ContactLink>
                 {" · "}
-                <a className="underline" href={COMPANY.kakaoUrl}>
+                <ContactLink
+                    className="underline"
+                    href={COMPANY.kakaoUrl}
+                    location="review_consent"
+                >
                     카카오톡 문의
-                </a>
+                </ContactLink>
             </p>
             <p className="text-muted-foreground text-xs">
                 문구 버전: {REVIEW_PUBLICATION.version}

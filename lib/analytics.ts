@@ -155,7 +155,9 @@ export type ContactLocation =
     | "footer"
     | "phone_modal"
     | "mypage_support"
-    | "refund_policy";
+    | "refund_policy"
+    | "partner_evidence_notice"
+    | "review_consent";
 
 export type ReservationCtaLocation =
     | "header"

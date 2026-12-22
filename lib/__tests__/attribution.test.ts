@@ -98,6 +98,25 @@ describe("sanitizeFirstTouch — 서버·저장소에서 오는 값을 믿지 �
             first_seen_at: null,
         });
     });
+    it("C1 제어 문자도 지운다 (DB [[:cntrl:]] 제약과 같은 기준)", () => {
+        const t = sanitizeFirstTouch({ utm_source: "me\u0085t\u009fa\u007f" });
+        expect(t?.utm_source).toBe("meta");
+    });
+    it("코드 포인트 단위로 자른다 - 100번째 위치의 서로게이트 쌍을 끊지 않는다", () => {
+        const emoji = "\u{1F600}"; // UTF-16 2단위
+        const edge = sanitizeFirstTouch({
+            utm_source: `${"a".repeat(99)}${emoji}${"b".repeat(5)}`,
+        })?.utm_source as string;
+        expect(Array.from(edge)).toHaveLength(100);
+        expect(edge.endsWith(emoji)).toBe(true);
+        // 짝 없는 서로게이트가 남지 않는다 (DB char_length 와 길이가 같다)
+        expect(edge).toBe(edge.toWellFormed());
+
+        const over = sanitizeFirstTouch({
+            utm_source: `${"a".repeat(100)}${emoji}`,
+        })?.utm_source as string;
+        expect(over).toBe("a".repeat(100));
+    });
     it("문자열이 아닌 값은 버린다", () => {
         expect(
             sanitizeFirstTouch({ utm_source: 1, utm_medium: {}, gclid: "ok" }),
