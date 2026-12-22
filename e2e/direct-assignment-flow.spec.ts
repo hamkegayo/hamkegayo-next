@@ -38,9 +38,9 @@ const db = () => localSupabaseAdmin();
 
 /** E2E_SCREENSHOT_DIR 를 주면 화면 검증 스크린샷을 남긴다 (PR 첨부용) */
 const SHOT_DIR = process.env.E2E_SCREENSHOT_DIR;
-async function shot(page: Page, name: string) {
+async function shot(page: Page, name: string, fullPage = true) {
     if (!SHOT_DIR) return;
-    await page.screenshot({ path: path.join(SHOT_DIR, name), fullPage: true });
+    await page.screenshot({ path: path.join(SHOT_DIR, name), fullPage });
 }
 
 async function newUserPage(browser: Browser) {
@@ -364,7 +364,8 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
             await expect(phoneModal).not.toContainText(COMPANY.tel);
             await expect(phoneModal).not.toContainText("카카오톡으로 문의하기");
             await expect(phoneModal).not.toContainText("상담 시간");
-            await shot(admin, "335-admin-phone-modal.png");
+            await expect(phoneModal.getByTestId("phone-qr-code")).toBeVisible();
+            await shot(admin, "335-admin-phone-modal.png", false);
             await admin.keyboard.press("Escape");
             await expect(phoneModal).toBeHidden();
 
@@ -447,6 +448,8 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
                 "010-2222-3333",
             );
             await expect(modal).not.toContainText(COMPANY.tel);
+            await expect(modal.getByTestId("phone-qr-code")).toBeVisible();
+            await shot(partner, "335-partner-phone-modal.png", false);
             await partner.keyboard.press("Escape");
 
             // 종료 후 24시간이 지나면 같은 상세가 열리지 않는다 (제9조 ④)
