@@ -2,6 +2,7 @@
 
 import type { AnchorHTMLAttributes, MouseEvent } from "react";
 
+import { formatContactPhone } from "@/lib/format";
 import { COMPANY } from "@/lib/legal/company";
 import { isTouchPrimaryDevice } from "@/lib/phone-contact";
 import { openPhoneContactModal } from "./phone-contact-store";
@@ -25,15 +26,34 @@ function isModifiedClick(e: MouseEvent<HTMLAnchorElement>): boolean {
  */
 export function PhoneContactLink({
     href = `tel:${COMPANY.tel}`,
+    contactLabel,
     onClick,
     children,
     ...rest
-}: AnchorHTMLAttributes<HTMLAnchorElement>) {
+}: AnchorHTMLAttributes<HTMLAnchorElement> & {
+    /**
+     * 고객센터가 아닌 사람의 번호일 때 누구의 번호인지 (#335 — "이용자 연락처" 등).
+     *
+     *  주면 PC 모달이 고객센터 번호 대신 href 의 번호를 안내한다. 고객센터 안내·상담 시간·카카오톡
+     *  문의를 그대로 열면 운영자·파트너가 엉뚱한 번호로 전화하게 되기 때문이다.
+     *  고객센터 문의 집계(trackContact)는 ContactLink 가 붙이며 이 링크는 집계하지 않는다.
+     */
+    contactLabel?: string;
+}) {
     function handleClick(e: MouseEvent<HTMLAnchorElement>) {
         onClick?.(e);
         if (e.defaultPrevented || isModifiedClick(e)) return;
         if (isTouchPrimaryDevice()) return;
         e.preventDefault();
+        if (contactLabel) {
+            const tel = href.replace(/^tel:/, "").replace(/[^\d+]/g, "");
+            openPhoneContactModal({
+                tel,
+                display: formatContactPhone(tel),
+                label: contactLabel,
+            });
+            return;
+        }
         openPhoneContactModal();
     }
 

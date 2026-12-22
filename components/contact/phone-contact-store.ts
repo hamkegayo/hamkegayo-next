@@ -14,8 +14,25 @@
  *  호스트에만 붙어 버튼마다 번들에 끌려오지 않는다.
  */
 
+/**
+ * 고객센터가 아닌 사람의 번호를 안내할 때의 대상 (#335).
+ *
+ *  관리자·파트너 화면의 이용자·보호자·인계자 연락처다. 이 값이 있으면 모달은 고객센터 번호·상담 시간·
+ *  카카오톡 문의 대신 이 번호만 보여준다. 없으면 고객센터 안내(#304) 그대로다.
+ */
+export type PhoneContactTarget = {
+    /** 숫자(와 선행 +)만 남긴 번호 */
+    tel: string;
+    /** 화면 표기(하이픈 포함) */
+    display: string;
+    /** 누구의 번호인지 — "이용자 연락처" 등 */
+    label: string;
+};
+
 export type PhoneContactModalState = {
     open: boolean;
+    /** null 이면 고객센터 */
+    target: PhoneContactTarget | null;
     /**
      * 연 시각(ms). 상담 가능 여부는 이 값으로 계산한다 — 렌더 중에
      * `Date.now()` 를 부르면 렌더가 순수하지 않게 된다.
@@ -23,7 +40,11 @@ export type PhoneContactModalState = {
     openedAt: number | null;
 };
 
-const CLOSED: PhoneContactModalState = { open: false, openedAt: null };
+const CLOSED: PhoneContactModalState = {
+    open: false,
+    target: null,
+    openedAt: null,
+};
 let state: PhoneContactModalState = CLOSED;
 const listeners = new Set<() => void>();
 
@@ -45,9 +66,9 @@ export function getServerPhoneContactModal(): PhoneContactModalState {
     return CLOSED;
 }
 
-export function openPhoneContactModal(): void {
+export function openPhoneContactModal(target?: PhoneContactTarget): void {
     if (state.open) return;
-    state = { open: true, openedAt: Date.now() };
+    state = { open: true, target: target ?? null, openedAt: Date.now() };
     emit();
 }
 

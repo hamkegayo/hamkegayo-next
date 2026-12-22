@@ -6,7 +6,8 @@ import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { COMPANY } from "@/lib/legal/company";
-import { PhoneContactLink } from "@/components/contact/phone-contact-link";
+import { ContactLink } from "@/components/contact/contact-link";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 
 /**
  * 고객센터 연락처 (#60).
@@ -147,21 +148,16 @@ export default function MypageSupport() {
                                 <span className="text-muted-foreground font-medium">
                                     {c.label}:{" "}
                                 </span>
-                                {c.href?.startsWith("tel:") ? (
-                                    // PC 에서는 번호·QR·카카오톡 안내 모달을 연다 (#304)
-                                    <PhoneContactLink
+                                {c.href ? (
+                                    // tel: 은 PC 에서 번호·QR·카카오톡 안내 모달을 연다 (#304).
+                                    // 세 채널 모두 contact 이벤트(method·location)를 보낸다 (#336)
+                                    <ContactLink
                                         href={c.href}
+                                        location="mypage_support"
                                         className="text-foreground hover:text-brand font-bold"
                                     >
                                         {c.value}
-                                    </PhoneContactLink>
-                                ) : c.href ? (
-                                    <a
-                                        href={c.href}
-                                        className="text-foreground hover:text-brand font-bold"
-                                    >
-                                        {c.value}
-                                    </a>
+                                    </ContactLink>
                                 ) : (
                                     <span className="font-bold">{c.value}</span>
                                 )}
@@ -246,12 +242,12 @@ export default function MypageSupport() {
 
             {/* 하단 버튼 */}
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-                <Link
-                    href="/reservation"
+                <ReservationCtaLink
+                    location="mypage_support"
                     className="bg-brand text-brand-foreground hover:bg-brand/90 rounded-lg px-6 py-3 text-sm font-bold transition-colors"
                 >
                     예약하기
-                </Link>
+                </ReservationCtaLink>
                 <Link
                     href="/service"
                     className="border-border bg-background text-foreground hover:bg-muted rounded-lg border px-6 py-3 text-sm font-bold transition-colors"

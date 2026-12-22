@@ -11,7 +11,9 @@ import {
     type AcceptChannel,
     type FailureNoticeMethod,
 } from "@/lib/direct-admin";
-import { formatUseDate, kstDateTime } from "@/lib/format";
+import { kstDateTime } from "@/lib/format";
+import { CustomerPhoneLink } from "@/components/contact/customer-phone-link";
+import { buildReservationInfoSections } from "../_lib/reservation-info";
 import type {
     DirectDetail,
     PartnerCandidate,
@@ -153,21 +155,28 @@ export function DirectDetailView({
 
                 <DirectActionResultBanner />
 
-                <Section title="예약 내용">
-                    <Rows
-                        rows={[
-                            [
-                                "이용일시",
-                                `${formatUseDate(r.use_date)} ${r.arrive_time}`,
-                            ],
-                            ["병원", String(r.hospital_name ?? "")],
-                            ["진료 내용", String(r.treatment ?? "")],
-                            ["서비스 유형", String(r.plan)],
-                            ["고객 요청사항", String(r.other_requests ?? "")],
-                            ["동행 시 주의사항", String(r.cautions ?? "")],
-                        ]}
-                    />
-                </Section>
+                {/* 고객이 입력한 예약 정보 전체 (#335) — 섹션별로 나눠 파트너 전달에 필요한 항목을 모두 보여준다 */}
+                {buildReservationInfoSections(r).map((section) => (
+                    <Section
+                        key={section.title}
+                        title={`예약 내용 · ${section.title}`}
+                    >
+                        <Rows
+                            rows={section.rows.map((row) => [
+                                row.label,
+                                row.phone ? (
+                                    <CustomerPhoneLink
+                                        key={row.label}
+                                        phone={row.phone}
+                                        label={row.who}
+                                    />
+                                ) : (
+                                    row.value
+                                ),
+                            ])}
+                        />
+                    </Section>
+                ))}
 
                 <Section title="결제·접수">
                     <Rows

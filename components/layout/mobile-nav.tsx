@@ -6,6 +6,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { LogOut, Menu as MenuIcon, UserRound, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 import { ConfirmModal } from "@/components/ui/modal";
 import { useLogout } from "@/hooks/use-logout";
 import type { HeaderMember } from "@/components/layout/user-header";
@@ -55,13 +56,13 @@ export function MobileNav({
                         </div>
 
                         {/* 예약하기 — 핵심 CTA, 최상단 강조 배치 */}
-                        <Link
-                            href="/reservation"
+                        <ReservationCtaLink
+                            location="mobile_nav"
                             onClick={() => setOpen(false)}
                             className="bg-brand text-brand-foreground hover:bg-brand/90 mb-4 rounded-xl px-4 py-3 text-center text-base font-bold shadow-sm transition-colors"
                         >
                             예약하기
-                        </Link>
+                        </ReservationCtaLink>
 
                         {/* 계정 정보 (로그인 시) */}
                         {member && (

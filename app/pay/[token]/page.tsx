@@ -50,6 +50,7 @@ function Notice({ title, body }: { title: string; body: string }) {
             </p>
             <p className="text-muted-foreground mt-6 text-xs">
                 문의 : 함께가요 고객센터{" "}
+                {/* 추적 제외: 결제 링크를 받은 기존 이용자의 서비스 문의라 contact 전환으로 집계하지 않는다(#336) */}
                 <PhoneContactLink
                     href={`tel:${COMPANY.tel}`}
                     className="text-foreground font-semibold underline underline-offset-4"

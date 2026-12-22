@@ -60,6 +60,20 @@ export type PartnerServiceView = {
      * 인계자 성명·연락처는 **제3자 개인정보**라 확정 후에만 들어온다.
      */
     conditions: PlanDetail;
+    /**
+     * 확정 후에만 제공되는 연락 정보 (#335 — 처리방침 제5조 ② [단계 2]).
+     * 성명·연락처·출발지 상세주소는 단계 1 에 없다. 이 값은 서비스 상세 조회(RLS partner_can_access)로만
+     * 내려오므로 수행기록 제출 완료 또는 종료 후 24시간이 지나면 행 자체가 보이지 않는다(제9조 ④).
+     */
+    contact: ContactInfo;
+};
+
+export type ContactInfo = {
+    patientPhone: string | null;
+    guardianName: string | null;
+    guardianPhone: string | null;
+    /** 출발지 상세주소 */
+    departAddress: string | null;
 };
 
 export type PlanDetail = {
@@ -138,6 +152,10 @@ type ServiceRow = {
         backup_handover_phone: string | null;
         other_requests: string | null;
         cautions: string | null;
+        patient_phone: string | null;
+        guardian_name: string | null;
+        guardian_phone: string | null;
+        depart_address: string | null;
     } | null;
 };
 
@@ -174,9 +192,15 @@ const SELECT =
     "handover_name, handover_relation, handover_phone, " +
     "backup_handover_name, backup_handover_relation, backup_handover_phone, " +
     // 요청사항·동행 시 주의사항도 단계 2 항목이다 (처리방침 제5조 ② 표, #255).
-    "other_requests, cautions)";
+    "other_requests, cautions, " +
+    // 연락 정보 (#335) — 확정 후 단계 2 항목(성명·연락처·출발지 상세주소). 결제정보는 넣지 않는다(제5조 ⑤).
+    "patient_phone, guardian_name, guardian_phone, depart_address)";
 
-function toView(r: ServiceRow): PartnerServiceView {
+/**
+ * @param withContact 상세 화면만 true. 목록·홈은 연락 정보를 화면에 쓰지 않으므로 비워 둔다 —
+ *   필요 없는 개인정보를 클라이언트로 내리지 않는다(처리방침 제13조, 최소 처리).
+ */
+function toView(r: ServiceRow, withContact = false): PartnerServiceView {
     const res = r.reservations;
     const planCode: PlanCode = res?.plan === "plus" ? "plus" : "basic";
 
@@ -272,6 +296,12 @@ function toView(r: ServiceRow): PartnerServiceView {
             otherRequests: res?.other_requests?.trim() || null,
             cautions: res?.cautions?.trim() || null,
         },
+        contact: {
+            patientPhone: (withContact && res?.patient_phone?.trim()) || null,
+            guardianName: (withContact && res?.guardian_name?.trim()) || null,
+            guardianPhone: (withContact && res?.guardian_phone?.trim()) || null,
+            departAddress: (withContact && res?.depart_address?.trim()) || null,
+        },
     };
 }
 
@@ -292,7 +322,7 @@ export async function getPartnerServices(): Promise<PartnerServiceView[]> {
             .returns<ServiceRow[]>();
 
         if (error || !data) return [];
-        return data.map(toView);
+        return data.map((r) => toView(r));
     } catch {
         return [];
     }
@@ -355,7 +385,7 @@ export async function getPartnerTodayServices(): Promise<PartnerServiceView[]> {
 
         if (error || !data) return [];
         return data
-            .map(toView)
+            .map((r) => toView(r))
             .sort((a, b) => a.timeLabel.localeCompare(b.timeLabel));
     } catch {
         return [];
@@ -424,7 +454,7 @@ export async function getPartnerService(
             .maybeSingle<ServiceRow>();
 
         if (error || !data) return null;
-        return toView(data);
+        return toView(data, true);
     } catch {
         return null;
     }

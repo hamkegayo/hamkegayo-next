@@ -2,7 +2,7 @@ import { Headset, MessageCircle, Phone } from "lucide-react";
 
 import { Section } from "@/app/(user)/_components/home/section";
 import { COMPANY } from "@/lib/legal/company";
-import { ContactLink } from "@/app/(user)/_components/home/contact-link";
+import { ContactLink } from "@/components/contact/contact-link";
 
 /** 하단 고객센터 안내 CTA */
 export function FaqContactCta() {
@@ -30,7 +30,7 @@ export function FaqContactCta() {
                 <div className="flex w-full shrink-0 flex-col gap-2 sm:flex-row md:w-auto">
                     <ContactLink
                         href={`tel:${COMPANY.tel}`}
-                        method="support"
+                        location="faq_cta"
                         className="border-border bg-background text-foreground hover:bg-muted inline-flex items-center justify-center gap-1.5 rounded-lg border px-5 py-3 text-sm font-bold whitespace-nowrap transition-colors"
                     >
                         <Phone className="size-4" />
@@ -38,8 +38,7 @@ export function FaqContactCta() {
                     </ContactLink>
                     <ContactLink
                         href={COMPANY.kakaoUrl}
-                        method="support"
-                        external
+                        location="faq_cta"
                         className="bg-kakao text-kakao-foreground inline-flex items-center justify-center gap-1.5 rounded-lg px-5 py-3 text-sm font-bold whitespace-nowrap transition-colors hover:brightness-95"
                     >
                         <MessageCircle className="size-4" />

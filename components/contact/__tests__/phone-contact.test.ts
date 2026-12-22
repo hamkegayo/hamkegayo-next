@@ -12,7 +12,7 @@ vi.mock("@/lib/analytics", () => ({ trackContact: vi.fn() }));
 
 import { trackContact } from "@/lib/analytics";
 import { COMPANY } from "@/lib/legal/company";
-import { ContactLink } from "@/app/(user)/_components/home/contact-link";
+import { ContactLink } from "../contact-link";
 import { PhoneContactLink } from "../phone-contact-link";
 import { PhoneQrCode, qrPathData } from "../phone-qr-code";
 import {
@@ -161,27 +161,27 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
                 Contact,
                 {
                     href: `tel:${COMPANY.tel}`,
-                    method: "phone",
+                    location: "home_hero",
                 },
                 "전화 상담",
             ),
         );
 
-    it("PC: trackContact('phone') 1회 + preventDefault + 모달 오픈", () => {
+    it("PC: trackContact('phone', location) 1회 + preventDefault + 모달 오픈", () => {
         stubPointer(false);
         const e = click();
         tel().props.onClick(e);
         expect(trackContact).toHaveBeenCalledTimes(1);
-        expect(trackContact).toHaveBeenCalledWith("phone");
+        expect(trackContact).toHaveBeenCalledWith("phone", "home_hero");
         expect(e.preventDefault).toHaveBeenCalledTimes(1);
         expect(getPhoneContactModal().open).toBe(true);
     });
-    it("모바일: trackContact('phone') 1회, 모달 미오픈", () => {
+    it("모바일: trackContact('phone', location) 1회, 모달 미오픈", () => {
         stubPointer(true);
         const e = click();
         tel().props.onClick(e);
         expect(trackContact).toHaveBeenCalledTimes(1);
-        expect(trackContact).toHaveBeenCalledWith("phone");
+        expect(trackContact).toHaveBeenCalledWith("phone", "home_hero");
         expect(e.preventDefault).not.toHaveBeenCalled();
         expect(getPhoneContactModal().open).toBe(false);
     });
@@ -192,8 +192,7 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
                 Contact,
                 {
                     href: COMPANY.kakaoUrl,
-                    method: "support",
-                    external: true,
+                    location: "faq_cta",
                 },
                 "카카오톡",
             ),
@@ -205,9 +204,22 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
         });
         const e = click();
         a.props.onClick(e);
-        expect(trackContact).toHaveBeenCalledWith("support");
+        expect(trackContact).toHaveBeenCalledWith("kakao", "faq_cta");
         expect(e.preventDefault).not.toHaveBeenCalled();
         expect(getPhoneContactModal().open).toBe(false);
+    });
+    it("mailto: 링크는 email 채널로 보내고 새 탭으로 열지 않는다", () => {
+        stubPointer(false);
+        const a = resolveAnchor(
+            createElement(
+                Contact,
+                { href: `mailto:${COMPANY.email}`, location: "footer" },
+                "이메일",
+            ),
+        );
+        expect(a.props).not.toHaveProperty("target");
+        a.props.onClick(click());
+        expect(trackContact).toHaveBeenCalledWith("email", "footer");
     });
     it("버튼 마크업에 전화번호 텍스트가 섞이지 않는다", () => {
         const m = renderToStaticMarkup(
@@ -215,7 +227,7 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
                 Contact,
                 {
                     href: `tel:${COMPANY.tel}`,
-                    method: "phone",
+                    location: "home_hero",
                 },
                 "전화 상담",
             ),
@@ -223,5 +235,75 @@ describe("ContactLink — 집계는 PC·모바일 모두 1회", () => {
         expect(m.replaceAll(`tel:${COMPANY.tel}`, "")).not.toContain(
             COMPANY.tel,
         );
+    });
+});
+
+describe("PhoneContactLink — 고객 연락처 모드 (#335)", () => {
+    const person = () =>
+        resolveAnchor(
+            createElement(
+                PhoneContactLink,
+                { href: "tel:01011112222", contactLabel: "이용자 연락처" },
+                "010-1111-2222",
+            ),
+        );
+
+    it("contactLabel 은 DOM 속성으로 새지 않는다", () => {
+        const m = renderToStaticMarkup(
+            createElement(
+                PhoneContactLink,
+                { href: "tel:01011112222", contactLabel: "이용자 연락처" },
+                "010-1111-2222",
+            ),
+        );
+        expect(m).toBe('<a href="tel:01011112222">010-1111-2222</a>');
+    });
+    it("PC: 모달을 고객센터가 아니라 그 번호로 연다", () => {
+        stubPointer(false);
+        const e = click();
+        person().props.onClick(e);
+        expect(e.preventDefault).toHaveBeenCalledTimes(1);
+        const s = getPhoneContactModal();
+        expect(s.open).toBe(true);
+        expect(s.target).toEqual({
+            tel: "01011112222",
+            display: "010-1111-2222",
+            label: "이용자 연락처",
+        });
+        expect(s.target?.tel).not.toBe(COMPANY.tel);
+    });
+    it("PC 에서 고객센터 링크는 target 이 없다", () => {
+        stubPointer(false);
+        resolveAnchor(
+            createElement(PhoneContactLink, {}, "고객센터"),
+        ).props.onClick(click());
+        expect(getPhoneContactModal().target).toBeNull();
+    });
+    it("모바일: tel: 기본 동작을 두고 모달을 열지 않는다", () => {
+        stubPointer(true);
+        const e = click();
+        person().props.onClick(e);
+        expect(e.preventDefault).not.toHaveBeenCalled();
+        expect(getPhoneContactModal().open).toBe(false);
+    });
+    it("고객센터 문의 집계(trackContact)를 호출하지 않는다", () => {
+        stubPointer(false);
+        person().props.onClick(click());
+        expect(trackContact).not.toHaveBeenCalled();
+    });
+});
+
+describe("PhoneQrCode — 고객 번호 (#335)", () => {
+    it("넘긴 번호의 tel: 을 인코딩하고 라벨을 쓴다", () => {
+        const m = renderToStaticMarkup(
+            createElement(PhoneQrCode, {
+                tel: "01011112222",
+                label: "이용자 연락처",
+            }),
+        );
+        expect(m).toContain('aria-label="이용자 연락처 01011112222 QR 코드"');
+        expect(m).not.toContain(COMPANY.tel);
+        expect(m).toContain(`d="${qrPathData("tel:01011112222").d}"`);
+        expect(m).not.toContain(`d="${qrPathData(`tel:${COMPANY.tel}`).d}"`);
     });
 });

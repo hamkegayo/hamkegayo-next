@@ -1,7 +1,6 @@
-import Link from "next/link";
-
 import { COMPANY } from "@/lib/legal/company";
-import { ContactLink } from "./contact-link";
+import { ContactLink } from "@/components/contact/contact-link";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 import { PublicHero } from "./public-hero";
 
 export function HomeHero() {
@@ -28,15 +27,15 @@ export function HomeHero() {
                     전문 동행 파트너가 끝까지 함께합니다.
                 </p>
                 <div className="mt-8 flex flex-wrap gap-3">
-                    <Link
-                        href="/reservation"
+                    <ReservationCtaLink
+                        location="home_hero"
                         className="bg-brand text-brand-foreground hover:bg-brand/90 rounded-lg px-6 py-3 text-sm font-bold transition-colors"
                     >
                         서비스 예약하기
-                    </Link>
+                    </ReservationCtaLink>
                     <ContactLink
                         href={`tel:${COMPANY.tel}`}
-                        method="phone"
+                        location="home_hero"
                         className="border-border bg-background text-foreground hover:bg-muted rounded-lg border px-6 py-3 text-sm font-bold transition-colors"
                     >
                         전화 상담하기

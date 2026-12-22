@@ -8,6 +8,7 @@ import { getSessionProfile } from "./_lib/profile";
 import { getMyReservations } from "./_lib/reservations.server";
 import { UnpaidCharges } from "./_components/unpaid-charges";
 import { DIRECT_PHASE_LABEL } from "@/lib/direct-reservation-status";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 
 const STEPS: { label: string; icon: LucideIcon }[] = [
     { label: "파트너 확정", icon: UserRound },
@@ -199,12 +200,12 @@ export default async function MypageHome() {
                     <p className="text-description-foreground text-sm">
                         병원 동행이 필요하시면 예약을 시작해 보세요.
                     </p>
-                    <Link
-                        href="/reservation"
+                    <ReservationCtaLink
+                        location="mypage_empty"
                         className="bg-brand text-brand-foreground hover:bg-brand/90 mt-2 rounded-lg px-5 py-2.5 text-sm font-bold transition-colors"
                     >
                         예약하기
-                    </Link>
+                    </ReservationCtaLink>
                 </div>
             )}
 

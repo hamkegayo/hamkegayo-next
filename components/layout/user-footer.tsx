@@ -1,4 +1,5 @@
 import { FooterLinks } from "@/components/layout/footer-links";
+import { ContactLink } from "@/components/contact/contact-link";
 import { NonMedicalNotice } from "@/components/non-medical-notice";
 import { COMPANY, mailOrderLabel } from "@/lib/legal/company";
 import { SERVICE_HOURS_LABEL } from "@/lib/service-hours";
@@ -56,26 +57,26 @@ export function UserFooter() {
                     <InfoItem label="고객센터 상담시간" value={COMPANY.hours} />
                     <span className="inline-flex gap-1.5 whitespace-nowrap">
                         <span className="text-muted-foreground/70">이메일</span>
-                        <a
+                        <ContactLink
                             href={`mailto:${COMPANY.email}`}
+                            location="footer"
                             className="hover:text-foreground underline-offset-4 hover:underline"
                         >
                             {COMPANY.email}
-                        </a>
+                        </ContactLink>
                     </span>
                     {/* 개인정보처리방침 제14조 — 공개된 카카오톡 문의 창구 */}
                     <span className="inline-flex gap-1.5 whitespace-nowrap">
                         <span className="text-muted-foreground/70">
                             카카오톡
                         </span>
-                        <a
+                        <ContactLink
                             href={COMPANY.kakaoUrl}
-                            target="_blank"
-                            rel="noreferrer noopener"
+                            location="footer"
                             className="hover:text-foreground underline-offset-4 hover:underline"
                         >
                             {COMPANY.kakao} 채널 추가
-                        </a>
+                        </ContactLink>
                     </span>
                 </div>
 
