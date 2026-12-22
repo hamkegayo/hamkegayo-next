@@ -15,7 +15,6 @@ import { getReservationQuote } from "../_actions/quote";
 import type { ReservationQuote } from "../_lib/quote.server";
 import { formatMinutes, PAYMENT_DEADLINE_MIN } from "@/lib/pricing";
 import { trackReservationComplete } from "@/lib/analytics";
-import { readFirstTouchForReservation } from "@/lib/attribution";
 import { isSelfRelation } from "@/lib/proxy-consent";
 import {
     END_METHOD_LABEL,
@@ -136,11 +135,7 @@ export function StepReview() {
         if (submitting) return;
         setSubmitting(true);
         try {
-            // 최초 유입 경로(UTM) — 쿠키 동의한 방문자만 값이 있고, 아니면 null (#336)
-            const res = await createReservation(
-                data,
-                readFirstTouchForReservation(),
-            );
+            const res = await createReservation(data);
             if (!res.ok) {
                 toast.error(res.message);
                 if (res.reason === "auth") {

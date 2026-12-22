@@ -110,59 +110,6 @@ export async function resumeReservation(
     };
 }
 
-export type PurchaseSummary = {
-    /** 결제 건 식별자(payments.id) — 전환 이벤트 중복 방지용 */
-    paymentId: string;
-    /** 실제 결제 금액(원) — 포인트·쿠폰 할인 후 PG 승인 금액 */
-    amount: number;
-    plan: string;
-};
-
-/**
- * 결제 승인 완료 전환(GA4 purchase / Meta Purchase) 전송에 필요한 값 (#336).
- *
- *  승인 라우트가 `?pay=done&rid=` 로 돌려보낸 직후에만 부른다. **서버가 PAID 로 확정한 선결제
- *  행**이 있을 때만 값을 돌려준다 — 쿼리스트링만 믿고 구매 전환을 보내지 않기 위해서다.
- *  금액은 승인 라우트가 PG 에 요청한 금액(gross - discount)과 같다.
- *  RLS 로 본인 예약·본인 결제만 조회되므로 남의 예약을 넣어도 null 이 나온다.
- */
-export async function getPurchaseSummary(
-    reservationId: string,
-): Promise<PurchaseSummary | null> {
-    const supabase = await createClient();
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return null;
-
-    const { data: payment } = await supabase
-        .from("payments")
-        .select(
-            "id, gross_amount, discount_amount, reservations!inner(plan, customer_id)",
-        )
-        .eq("reservation_id", reservationId)
-        .eq("type", "BASE")
-        .eq("status", "PAID")
-        .order("paid_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-    if (!payment) return null;
-
-    const reservation = payment.reservations as unknown as {
-        plan: string | null;
-        customer_id: string;
-    };
-    if (reservation.customer_id !== user.id) return null;
-
-    const amount = payment.gross_amount - payment.discount_amount;
-    if (!Number.isFinite(amount) || amount < 0) return null;
-    return {
-        paymentId: payment.id,
-        amount,
-        plan: reservation.plan ?? "",
-    };
-}
-
 /**
  * 신규 방식(#300) 결제 화면 준비 — 결제 기한 창을 연다.
  *

@@ -7,8 +7,7 @@
  *  - 개인정보(이름·이메일·전화·주소·병원명·환자/보호자 정보·생년월일·성별·진료 내용·
  *    예약 상세·리포트·결제/카드 정보)는 파라미터로 절대 전송하지 않는다.
  *    (고급 매칭은 개인정보처리방침 정비 후 별도 도입 예정 — 현재 미적용)
- *  - 예약 신청 접수(결제 전)는 generate_lead / Schedule·Lead 로, 결제 승인(NICEPAY) 이후는
- *    purchase / Purchase 로 구분한다(#336). Purchase 는 승인 완료 복귀 화면에서 결제 건당 1회만 보낸다.
+ *  - 결제 승인 완료 이벤트(GA4 purchase / Pixel Purchase)는 보류 상태라 보내지 않는다.
  *  - 기존 GA4 호출은 유지하고, 같은 지점에 Meta Pixel 호출을 나란히 둔다.
  *  - 이벤트 파라미터에는 채널(method)·버튼 위치(location)·상품 코드·금액 같은 비식별 값만 넣는다.
  */
@@ -188,108 +187,4 @@ export function trackContact(
 /** 예약하기(/reservation) CTA 클릭 — 어떤 버튼에서 예약으로 넘어갔는지 구분한다 (#336) */
 export function trackReservationCta(location: ReservationCtaLocation): void {
     gaEvent("reservation_cta_click", { location });
-}
-
-/* ---------- 결제 완료 (Purchase) ---------- */
-
-const PURCHASE_TRACKED_PREFIX = "hamkegayo:purchase-tracked:";
-/** gtag·fbq 스크립트가 afterInteractive 로 늦게 올라오는 경우를 기다리는 한도 */
-const PURCHASE_READY_TIMEOUT_MS = 8000;
-const PURCHASE_READY_POLL_MS = 250;
-/** 같은 페이지에서 동시에 두 번 불리는 경우(StrictMode 등)를 막는 진행 중 표시 */
-const purchaseInFlight = new Set<string>();
-
-function purchaseKey(paymentId: string): string {
-    return `${PURCHASE_TRACKED_PREFIX}${paymentId}`;
-}
-
-function purchaseAlreadyTracked(paymentId: string): boolean {
-    try {
-        return localStorage.getItem(purchaseKey(paymentId)) !== null;
-    } catch {
-        return false;
-    }
-}
-
-function markPurchaseTracked(paymentId: string): void {
-    try {
-        localStorage.setItem(purchaseKey(paymentId), new Date().toISOString());
-    } catch {
-        // 저장 불가 시 같은 세션 안에서만 중복이 막힌다
-    }
-}
-
-function trackingToolsReady(): boolean {
-    return (
-        typeof window.gtag === "function" || typeof window.fbq === "function"
-    );
-}
-
-export type PurchaseInput = {
-    /** 결제 건 식별자(payments.id). 중복 전송 방지·GA4 transaction_id 로만 쓴다 */
-    paymentId: string;
-    /** 실제 결제 금액(원) — 포인트·쿠폰 할인 후 PG 승인 금액 */
-    amount: number;
-    plan?: PlanCode;
-};
-
-/**
- * 결제 승인 완료 — GA4 purchase / Meta Pixel Purchase (#336).
- *
- *  - 결제 건(paymentId)당 1회만 보낸다. 전송 기록을 localStorage 에 남겨 새로고침·재방문·뒤로가기로
- *    다시 불려도 보내지 않는다.
- *  - 동의가 없거나 스크립트가 로드되지 않은 환경(운영 호스트 밖 등)에서는 보내지 않고 기록도 남기지 않는다.
- *  - 결제창 복귀 직후에는 gtag·fbq 가 아직 올라오지 않았을 수 있어 최대 8초 기다린다.
- *  - 보낸 파라미터: 금액·통화·결제 건 ID·상품 코드. 개인정보·예약 상세는 넣지 않는다.
- *
- * @returns 실제로 전송했으면 true
- */
-export async function trackPurchaseOnce(
-    input: PurchaseInput,
-): Promise<boolean> {
-    const { paymentId, amount, plan } = input;
-    if (!canTrack() || !paymentId || !Number.isFinite(amount) || amount < 0) {
-        return false;
-    }
-    if (purchaseAlreadyTracked(paymentId) || purchaseInFlight.has(paymentId)) {
-        return false;
-    }
-    purchaseInFlight.add(paymentId);
-    try {
-        const deadline = Date.now() + PURCHASE_READY_TIMEOUT_MS;
-        while (!trackingToolsReady()) {
-            if (Date.now() >= deadline) return false;
-            await new Promise((r) => setTimeout(r, PURCHASE_READY_POLL_MS));
-        }
-        // 기다리는 사이 동의가 철회됐을 수 있다
-        if (!canTrack() || purchaseAlreadyTracked(paymentId)) return false;
-
-        const info = plan ? PLAN_INFO[plan] : undefined;
-        const items = info
-            ? [{ item_id: plan, item_name: info.label, quantity: 1 }]
-            : undefined;
-        if (typeof window.gtag === "function") {
-            window.gtag("event", "purchase", {
-                transaction_id: paymentId,
-                value: amount,
-                currency: "KRW",
-                ...(items ? { items } : {}),
-            });
-        }
-        pixel("Purchase", {
-            value: amount,
-            currency: "KRW",
-            ...(plan
-                ? {
-                      content_ids: [plan],
-                      content_type: "product",
-                      contents: [{ id: plan, quantity: 1 }],
-                  }
-                : {}),
-        });
-        markPurchaseTracked(paymentId);
-        return true;
-    } finally {
-        purchaseInFlight.delete(paymentId);
-    }
 }

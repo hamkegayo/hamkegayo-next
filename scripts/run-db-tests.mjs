@@ -113,10 +113,6 @@ export const SUITES = [
         [sql("test-reservation-region-codes.sql")],
     ],
     [
-        "예약 최초 유입 경로(UTM) · 형식 · 고객 쓰기 차단 · 3년 파기 (#336)",
-        [sql("test-reservation-first-touch.sql")],
-    ],
-    [
         "수락 대기 요청 매칭 · 지역/이동수단 판정 · 주소 비노출 (#226)",
         [sql("test-partner-request-matches.sql")],
     ],

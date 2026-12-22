@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
 import { AnalyticsScripts } from "@/components/analytics/analytics-scripts";
 import { PageViewTracker } from "@/components/analytics/page-view-tracker";
-import { AttributionCapture } from "@/components/analytics/attribution-capture";
 import { ConsentBanner } from "@/components/analytics/consent-banner";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { InstallTracker } from "@/components/pwa/install-tracker";
@@ -87,8 +86,6 @@ export default function RootLayout({
                 <AnalyticsScripts />
                 <Suspense fallback={null}>
                     <PageViewTracker />
-                    {/* 최초 유입 경로(UTM) 저장 — 동의한 방문자만 (#336) */}
-                    <AttributionCapture />
                 </Suspense>
                 <ConsentBanner />
                 {/* PWA — 캐싱 없는 서비스워커 (프로덕션 빌드에서만) */}
