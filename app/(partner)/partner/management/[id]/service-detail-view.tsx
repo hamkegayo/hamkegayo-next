@@ -27,6 +27,7 @@ import {
     type TransportCode,
 } from "@/lib/handover";
 
+import { CustomerPhoneLink } from "@/components/contact/customer-phone-link";
 import { cn } from "@/lib/utils";
 import type {
     PartnerServiceView,
@@ -443,6 +444,56 @@ export function ServiceDetailView({
                             (실제 이용시간에 따라 종료 후 확정)
                         </p>
                     )}
+                </div>
+            </div>
+
+            {/*
+             * 연락 정보 — 처리방침 제5조 ② [단계 2] 가 확정 후 파트너에게 제공하는 성명·연락처·출발지 상세주소 (#335).
+             * 직접 배정 예약은 파트너가 고객에게 확정 안내 문자를 보내야 하므로 보낼 번호가 여기에 있어야 한다.
+             * 수행기록 제출 완료 또는 종료 후 24시간이 지나면 이 상세가 열리지 않는다(제9조 ④).
+             * 수행 목적 외 이용·복사·저장·제3자 제공 금지(제9조 ③). 결제정보는 제공하지 않는다(제5조 ⑤).
+             */}
+            <div className="border-border bg-background mt-5 rounded-2xl border p-6 md:p-7">
+                <h2 className="text-foreground text-lg font-bold">
+                    이용자·예약자 연락처
+                </h2>
+                <p className="text-muted-foreground mt-1 text-sm">
+                    서비스 수행에 필요한 연락에만 사용해 주세요. 수행기록 제출
+                    또는 종료 24시간 후에는 볼 수 없어요.
+                </p>
+                <div className="divide-border mt-3 divide-y">
+                    <PlanRow
+                        label="이용자"
+                        value={`${item.customerName} (${item.customerAge})`}
+                    />
+                    <PlanRow
+                        label="이용자 연락처"
+                        value={
+                            <CustomerPhoneLink
+                                phone={service.contact.patientPhone}
+                                label="이용자 연락처"
+                                fallback={MISSING}
+                            />
+                        }
+                    />
+                    <PlanRow
+                        label="예약자(보호자)"
+                        value={service.contact.guardianName ?? MISSING}
+                    />
+                    <PlanRow
+                        label="예약자 연락처"
+                        value={
+                            <CustomerPhoneLink
+                                phone={service.contact.guardianPhone}
+                                label="예약자 연락처"
+                                fallback={MISSING}
+                            />
+                        }
+                    />
+                    <PlanRow
+                        label="출발지 상세주소"
+                        value={service.contact.departAddress ?? MISSING}
+                    />
                 </div>
             </div>
 
@@ -1316,14 +1367,17 @@ function PlanRow({
     valueClass,
 }: {
     label: string;
-    value: string;
+    value: React.ReactNode;
     valueClass?: string;
 }) {
     return (
         <div className="flex items-start justify-between gap-4 py-2.5 text-sm">
             <span className="text-muted-foreground shrink-0">{label}</span>
             <span
-                className={cn("font-semibold", valueClass ?? "text-foreground")}
+                className={cn(
+                    "text-right font-semibold break-words",
+                    valueClass ?? "text-foreground",
+                )}
             >
                 {value}
             </span>

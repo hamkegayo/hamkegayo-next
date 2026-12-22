@@ -1,5 +1,8 @@
+import path from "node:path";
+
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+import { COMPANY } from "../lib/legal/company";
 import { E2E_PAYMENT } from "../playwright.config";
 import {
     ACCOUNTS,
@@ -32,6 +35,13 @@ function kstDatePlus(days: number) {
 }
 
 const db = () => localSupabaseAdmin();
+
+/** E2E_SCREENSHOT_DIR 를 주면 화면 검증 스크린샷을 남긴다 (PR 첨부용) */
+const SHOT_DIR = process.env.E2E_SCREENSHOT_DIR;
+async function shot(page: Page, name: string, fullPage = true) {
+    if (!SHOT_DIR) return;
+    await page.screenshot({ path: path.join(SHOT_DIR, name), fullPage });
+}
 
 async function newUserPage(browser: Browser) {
     const context = await browser.newContext();
@@ -187,6 +197,7 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
         const hospital = `${E2E_HOSPITAL_PREFIX}${Date.now() % 1_000_000}`;
         const { context, page: user, confirms } = await newUserPage(browser);
         let id = "";
+        let serviceId = "";
 
         await test.step("이용자: 신청 후 파트너 선택 단계 없이 결제", async () => {
             await fillReservationAndSubmit(user, {
@@ -309,6 +320,55 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
             await expect(
                 admin.getByRole("button", { name: "배정하고 예약 확정" }),
             ).toBeDisabled();
+            // 고객이 입력한 정보 전체와 연락처 (#335) — 운영자가 파트너에게 문자로 따로 전달하지 않아도 된다
+            await expect(
+                admin.getByRole("heading", { name: "예약 내용 · 이용자" }),
+            ).toBeVisible();
+            for (const section of [
+                "예약자(보호자)",
+                "일정·장소",
+                "이동·종료",
+                "인계",
+                "요청·주의",
+                "동의 상태",
+            ]) {
+                await expect(
+                    admin.getByRole("heading", {
+                        name: `예약 내용 · ${section}`,
+                    }),
+                ).toBeVisible();
+            }
+            await expect(admin.getByText("김동행").first()).toBeVisible();
+            await expect(admin.getByText("1950-03-15")).toBeVisible();
+            await expect(admin.getByText("김보호").first()).toBeVisible();
+            await expect(
+                admin.getByText("1층 안내데스크").first(),
+            ).toBeVisible();
+            await expect(admin.getByText("연세로 50").first()).toBeVisible();
+            // 서비스 유형은 코드(basic)가 아니라 라벨
+            await expect(
+                admin.getByText("베이직 서비스").first(),
+            ).toBeVisible();
+            const userPhone = admin.locator('a[href="tel:01022223333"]');
+            const guardianPhone = admin.locator('a[href="tel:01044445555"]');
+            await shot(admin, "335-admin-detail.png");
+            await expect(userPhone).toHaveText("010-2222-3333");
+            await expect(guardianPhone).toHaveText("010-4444-5555");
+            // PC(주 포인터 fine): 고객센터 안내가 아니라 그 번호의 안내 모달
+            await userPhone.click();
+            const phoneModal = admin.getByTestId("phone-contact-modal");
+            await expect(phoneModal).toBeVisible();
+            await expect(
+                phoneModal.getByTestId("phone-contact-number"),
+            ).toHaveText("010-2222-3333");
+            await expect(phoneModal).not.toContainText(COMPANY.tel);
+            await expect(phoneModal).not.toContainText("카카오톡으로 문의하기");
+            await expect(phoneModal).not.toContainText("상담 시간");
+            await expect(phoneModal.getByTestId("phone-qr-code")).toBeVisible();
+            await shot(admin, "335-admin-phone-modal.png", false);
+            await admin.keyboard.press("Escape");
+            await expect(phoneModal).toBeHidden();
+
             await admin
                 .locator("select")
                 .first()
@@ -355,6 +415,67 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
             await loginAsPartner(partner);
             await partner.goto("/partner/management");
             await expect(partner.getByText("연세로 50").first()).toBeVisible();
+
+            // 확정 후 단계 2 — 이용자 연락처·예약자·출발지 상세주소 (#335, 처리방침 제5조 ② [단계 2])
+            const { data: svc } = await db()
+                .from("services")
+                .select("id")
+                .eq("reservation_id", id)
+                .single();
+            serviceId = svc?.id ?? "";
+            expect(serviceId).not.toBe("");
+            await partner.goto(`/partner/management/${serviceId}`);
+            await expect(
+                partner.getByRole("heading", { name: "이용자·예약자 연락처" }),
+            ).toBeVisible();
+            await expect(partner.getByText("김보호").first()).toBeVisible();
+            await expect(
+                partner.getByText("1층 안내데스크").first(),
+            ).toBeVisible();
+            await expect(
+                partner.locator('a[href="tel:01022223333"]'),
+            ).toHaveText("010-2222-3333");
+            await expect(
+                partner.locator('a[href="tel:01044445555"]'),
+            ).toHaveText("010-4444-5555");
+            // 결제 정보는 파트너에게 제공하지 않는다 (제5조 ⑤)
+            await expect(partner.getByText("40,000원")).toHaveCount(0);
+
+            await shot(partner, "335-partner-detail.png");
+            await partner.locator('a[href="tel:01022223333"]').click();
+            const modal = partner.getByTestId("phone-contact-modal");
+            await expect(modal.getByTestId("phone-contact-number")).toHaveText(
+                "010-2222-3333",
+            );
+            await expect(modal).not.toContainText(COMPANY.tel);
+            await expect(modal.getByTestId("phone-qr-code")).toBeVisible();
+            await shot(partner, "335-partner-phone-modal.png", false);
+            await partner.keyboard.press("Escape");
+
+            // 종료 후 24시간이 지나면 같은 상세가 열리지 않는다 (제9조 ④)
+            const { error: endErr } = await db()
+                .from("services")
+                .update({
+                    ended_at: new Date(
+                        Date.now() - 25 * 3_600_000,
+                    ).toISOString(),
+                })
+                .eq("id", serviceId);
+            if (endErr) throw endErr;
+            await partner.goto(`/partner/management/${serviceId}`);
+            await expect(
+                partner.getByText("서비스를 찾을 수 없습니다."),
+            ).toBeVisible();
+            await expect(
+                partner.locator(
+                    'a[href="tel:01022223333"], a[href="tel:01044445555"]',
+                ),
+            ).toHaveCount(0);
+            const { error: restoreErr } = await db()
+                .from("services")
+                .update({ ended_at: null })
+                .eq("id", serviceId);
+            if (restoreErr) throw restoreErr;
             await pc.close();
         });
 
@@ -397,6 +518,17 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
             await loginAsPartner(old);
             await old.goto("/partner/management");
             await expect(old.getByText("연세로 50")).toHaveCount(0);
+            // 상세 주소를 직접 열어도 연락 정보는 나오지 않는다 (#335)
+            await old.goto(`/partner/management/${serviceId}`);
+            await expect(
+                old.getByText("서비스를 찾을 수 없습니다."),
+            ).toBeVisible();
+            await expect(old.getByText("1층 안내데스크")).toHaveCount(0);
+            await expect(
+                old.locator(
+                    'a[href="tel:01022223333"], a[href="tel:01044445555"]',
+                ),
+            ).toHaveCount(0);
             await pc.close();
         });
 

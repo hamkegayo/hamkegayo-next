@@ -62,7 +62,10 @@ export type DirectEvent = {
     created_at: string;
 };
 
-/** admin_get_direct_reservation 이 돌려주는 값. 예약 행은 생년월일·인계 연락처를 뺀 전체 컬럼이다. */
+/**
+ * admin_get_direct_reservation 이 돌려주는 값. 예약 행은 전체 컬럼이다(#335 — 생년월일·인계 연락처 포함).
+ * 화면에 그릴 때는 reservation-info.ts 의 buildReservationInfoSections 가 섹션으로 나눈다.
+ */
 export type DirectDetail = {
     reservation: Record<string, unknown> & {
         id: string;
