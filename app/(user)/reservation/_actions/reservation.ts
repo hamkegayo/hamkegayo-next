@@ -9,6 +9,7 @@ import { generateReservationCode } from "@/lib/reservation";
 import { reservationServerSchema } from "../_lib/schema";
 import { quoteReservation } from "../_lib/quote.server";
 import { PRIVACY } from "@/lib/legal/privacy";
+import { sanitizeFirstTouch, type FirstTouch } from "@/lib/attribution";
 import { resolveConsentMode } from "@/lib/proxy-consent";
 import { notifyPartnersOfNewRequest } from "@/lib/partner-new-request.server";
 import {
@@ -35,6 +36,11 @@ export type CreateReservationResult =
  */
 export async function createReservation(
     input: unknown,
+    /**
+     * 최초 유입 경로(UTM·fbclid·gclid) — 쿠키 동의한 방문자의 브라우저가 보낸다(#336).
+     * 신뢰하지 않는다: 길이·형식을 다시 거르고, 이상하면 버린다. 예약 자체는 막지 않는다.
+     */
+    firstTouch?: unknown,
 ): Promise<CreateReservationResult> {
     // 서버 재검증
     const parsed = reservationServerSchema.safeParse(input);
@@ -202,6 +208,11 @@ export async function createReservation(
 
         if (!error && data) {
             await recordRegionCodes(data.id, user.id, regionCodes);
+            await recordFirstTouch(
+                data.id,
+                user.id,
+                sanitizeFirstTouch(firstTouch),
+            );
 
             // 처리 방식은 서버가 정한다 (#300). 고객 권한 INSERT 는 DB 가드가 항상 legacy_auto 로 되돌리므로
             // 신규 방식(admin_direct) 전환은 서비스 권한으로 기록한다. 플래그가 꺼져 있으면 기존 그대로다.
@@ -303,5 +314,42 @@ async function recordRegionCodes(
             console.error("[createReservation] 지역 코드 기록 실패:", error);
     } catch (e) {
         console.error("[createReservation] 지역 코드 기록 실패:", e);
+    }
+}
+
+/**
+ * 최초 유입 경로를 예약에 기록한다 (#336).
+ *
+ * 개인정보처리방침 제2조·제8조 ② — 분석·광고용 식별정보는 쿠키 배너에서 동의한 방문자만 처리한다.
+ * 동의 여부는 브라우저가 판단해(동의하지 않으면 값을 보내지 않음) 여기서는 받은 값의 형식만 거른다.
+ * 고객 권한으로는 DB 트리거가 값을 무시하므로(마이그레이션 123) 서비스 권한으로 기록한다.
+ * 실패해도 예약은 그대로 두고 로그만 남긴다.
+ */
+async function recordFirstTouch(
+    reservationId: string,
+    customerId: string,
+    touch: FirstTouch | null,
+): Promise<void> {
+    if (!touch) return;
+    try {
+        const { error } = await createAdminClient()
+            .from("reservations")
+            .update({
+                first_touch_utm_source: touch.utm_source,
+                first_touch_utm_medium: touch.utm_medium,
+                first_touch_utm_campaign: touch.utm_campaign,
+                first_touch_utm_content: touch.utm_content,
+                first_touch_utm_term: touch.utm_term,
+                first_touch_fbclid: touch.fbclid,
+                first_touch_gclid: touch.gclid,
+                first_touch_landing_path: touch.landing_path,
+                first_touch_seen_at: touch.first_seen_at,
+            })
+            .eq("id", reservationId)
+            .eq("customer_id", customerId);
+        if (error)
+            console.error("[createReservation] 유입 경로 기록 실패:", error);
+    } catch (e) {
+        console.error("[createReservation] 유입 경로 기록 실패:", e);
     }
 }

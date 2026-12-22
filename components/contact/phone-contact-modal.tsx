@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { COMPANY } from "@/lib/legal/company";
 import { isWithinSupportHours, normalizeTelHref } from "@/lib/phone-contact";
+import { ContactLink } from "./contact-link";
 import {
     Dialog,
     DialogClose,
@@ -245,15 +246,14 @@ export function PhoneContactModal({
                 </div>
 
                 {/* 개인정보처리방침 제14조 — 문의 방법 */}
-                <a
+                <ContactLink
                     href={COMPANY.kakaoUrl}
-                    target="_blank"
-                    rel="noreferrer noopener"
+                    location="phone_modal"
                     className="bg-kakao text-kakao-foreground mt-5 flex items-center justify-center gap-2 rounded-lg px-6 py-3.5 text-sm font-bold transition-opacity hover:opacity-90"
                 >
                     <MessageCircle className="size-4" />
                     카카오톡으로 문의하기
-                </a>
+                </ContactLink>
 
                 {/* PC 에 전화 앱이 연동된 사용자용. 일반 링크라 모달을 다시 열지 않는다 */}
                 <div className="mt-3 text-center">

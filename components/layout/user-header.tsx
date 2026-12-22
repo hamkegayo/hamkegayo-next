@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ZoomIn } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 import { useZoom } from "@/components/providers/zoom-provider";
 import { MemberMenu } from "@/components/layout/member-menu";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -70,12 +71,12 @@ export function UserHeader({ member }: { member: HeaderMember }) {
                     </nav>
 
                     {/* 예약하기 — 데스크톱 전용 (모바일은 햄버거 드로어 최상단에 배치) */}
-                    <Link
-                        href="/reservation"
+                    <ReservationCtaLink
+                        location="header"
                         className="bg-brand text-brand-foreground hover:bg-brand/90 hidden rounded-full px-4 py-1.5 font-semibold transition-colors md:inline-flex"
                     >
                         예약하기
-                    </Link>
+                    </ReservationCtaLink>
 
                     {/* 데스크톱 전용 인증 영역 */}
                     <div className="hidden items-center gap-5 md:flex">

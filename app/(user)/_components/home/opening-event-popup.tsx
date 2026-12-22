@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, MessageCircle, X } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import {
     Dialog,
     DialogContent,
@@ -12,7 +11,8 @@ import {
     DialogClose,
     DialogTrigger,
 } from "@/components/ui/dialog";
-import { ContactLink } from "./contact-link";
+import { ContactLink } from "@/components/contact/contact-link";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 import {
     OPENING_EVENT_CAPACITY,
     OPENING_EVENT_CHANNEL,
@@ -153,8 +153,9 @@ export function OpeningEventPopup({
                             />
                         </button>
                     ) : (
-                        <Link
+                        <ReservationCtaLink
                             href={reservationHref}
+                            location="opening_popup"
                             onClick={() => changeOpen(false)}
                             className="bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:ring-brand relative flex flex-1 cursor-pointer items-center justify-center rounded-2xl px-12 py-4 text-center text-lg font-extrabold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:text-base"
                         >
@@ -163,7 +164,7 @@ export function OpeningEventPopup({
                                 aria-hidden="true"
                                 className="absolute right-4 size-6"
                             />
-                        </Link>
+                        </ReservationCtaLink>
                     )}
                     {preview ? (
                         <button
@@ -181,8 +182,7 @@ export function OpeningEventPopup({
                     ) : (
                         <ContactLink
                             href={OPENING_EVENT_CHANNEL}
-                            method="support"
-                            external
+                            location="opening_popup"
                             className="focus-visible:ring-brand flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#fee500] p-4 text-lg font-extrabold whitespace-nowrap text-black transition-colors hover:bg-[#f0d900] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:text-base"
                         >
                             <MessageCircle className="size-6 shrink-0 fill-black" />

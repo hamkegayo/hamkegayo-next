@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Section } from "@/app/(user)/_components/home/section";
 import { ArticleBody } from "@/components/legal/legal-document";
-import { PhoneContactLink } from "@/components/contact/phone-contact-link";
+import { ContactLink } from "@/components/contact/contact-link";
 import { COMPANY } from "@/lib/legal/company";
 import { TERMS, termsArticle } from "@/lib/legal/terms";
 import { POINT_RESTORE_NOTE, REFUND_METHOD_NOTE } from "@/lib/legal/refund";
@@ -128,12 +128,13 @@ export default function RefundPolicyPage() {
                             고객센터
                         </dt>
                         <dd>
-                            <PhoneContactLink
+                            <ContactLink
                                 href={`tel:${COMPANY.tel}`}
+                                location="refund_policy"
                                 className="hover:text-brand underline-offset-4 hover:underline"
                             >
                                 전화 상담 받기
-                            </PhoneContactLink>
+                            </ContactLink>
                             <span className="ml-2">({COMPANY.hours})</span>
                         </dd>
                     </div>
@@ -142,12 +143,13 @@ export default function RefundPolicyPage() {
                             이메일
                         </dt>
                         <dd>
-                            <a
+                            <ContactLink
                                 href={`mailto:${COMPANY.email}`}
+                                location="refund_policy"
                                 className="hover:text-brand underline-offset-4 hover:underline"
                             >
                                 {COMPANY.email}
-                            </a>
+                            </ContactLink>
                         </dd>
                     </div>
                     <div className="flex gap-3">
@@ -155,14 +157,13 @@ export default function RefundPolicyPage() {
                             카카오톡
                         </dt>
                         <dd>
-                            <a
+                            <ContactLink
                                 href={COMPANY.kakaoUrl}
-                                target="_blank"
-                                rel="noreferrer"
+                                location="refund_policy"
                                 className="text-foreground hover:text-brand font-semibold"
                             >
                                 {COMPANY.kakao}
-                            </a>
+                            </ContactLink>
                         </dd>
                     </div>
                 </dl>

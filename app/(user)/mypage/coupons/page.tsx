@@ -15,6 +15,7 @@ import {
     type OpeningCoupon,
 } from "@/lib/opening-coupon";
 import { getSessionProfile } from "../_lib/profile";
+import { ReservationCtaLink } from "@/components/analytics/reservation-cta-link";
 
 export default async function CouponWalletPage() {
     const { user } = await getSessionProfile();
@@ -111,12 +112,12 @@ export default async function CouponWalletPage() {
                         </p>
                     )}
                     {coupon.state === "AVAILABLE" && (
-                        <Link
-                            href="/reservation"
+                        <ReservationCtaLink
+                            location="mypage_coupons"
                             className="bg-brand text-brand-foreground mt-5 inline-block rounded-lg px-5 py-3 font-bold"
                         >
                             예약하고 쿠폰 사용하기
-                        </Link>
+                        </ReservationCtaLink>
                     )}
                     {coupon.state === "HELD" && coupon.reservationId && (
                         <Link

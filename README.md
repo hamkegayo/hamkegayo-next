@@ -115,6 +115,8 @@ npm run dev                    # http://localhost:3000
 
 계층별 전체 명령과 새 테스트 작성 원칙은 Notion [테스트 가이드](https://app.notion.com/p/3f1169f76f9f819ca52ef036622c3fc1)에 있습니다.
 
+광고·전환 이벤트(GA4·Meta Pixel)와 최초 유입 경로(UTM) 확인 절차는 [docs/analytics-event-verification.md](docs/analytics-event-verification.md)에 있습니다(운영 도메인 + 쿠키 동의 필요, Meta Test events·Pixel Helper 사용법 포함).
+
 ---
 
 # 구조

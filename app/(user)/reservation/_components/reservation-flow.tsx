@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
-import { trackBeginCheckoutGA } from "@/lib/analytics";
+import { trackPurchaseOnce } from "@/lib/analytics";
+import { PLAN_INFO, type PlanCode } from "@/lib/reservation";
 import { useReservationStore } from "../_store/reservation-store";
-import { resumeReservation } from "../_actions/payment";
+import { getPurchaseSummary, resumeReservation } from "../_actions/payment";
 import { paymentErrorMessage, resumeStepFor } from "../_lib/flow-branch";
 import { IntroModal } from "./intro-modal";
 import { preferredScrollBehavior } from "./fields";
@@ -18,6 +19,28 @@ import { StepMatching } from "./step-matching";
 import { StepPartnerSelect } from "./step-partner-select";
 import { StepPayment } from "./step-payment";
 import { StepComplete } from "./step-complete";
+
+/**
+ * 결제 승인 복귀(`?pay=done`) — GA4 purchase / Meta Pixel Purchase 전송 (#336).
+ * 서버가 PAID 로 확정한 결제만 보내고, 결제 건당 1회만 나간다(새로고침·재방문 중복 방지).
+ * 전송 실패·미동의는 화면 복원에 영향을 주지 않는다.
+ */
+async function reportPurchase(reservationId: string): Promise<void> {
+    try {
+        const summary = await getPurchaseSummary(reservationId);
+        if (!summary) return;
+        await trackPurchaseOnce({
+            paymentId: summary.paymentId,
+            amount: summary.amount,
+            plan:
+                summary.plan in PLAN_INFO
+                    ? (summary.plan as PlanCode)
+                    : undefined,
+        });
+    } catch (e) {
+        console.error("[reservation-flow] purchase 이벤트 전송 실패", e);
+    }
+}
 
 /** 예약 STEP 오케스트레이터 — 현재 단계 렌더 + STEP0 모달 */
 export function ReservationFlow() {
@@ -53,6 +76,9 @@ export function ReservationFlow() {
                 router.replace("/mypage");
                 return;
             }
+
+            // 결제 승인 완료 전환 — 화면 복원과 별개로 한 번만 보낸다
+            if (pay === "done") void reportPurchase(state.reservationId);
 
             const hydrate = useReservationStore.getState().hydrate;
             const common = {
@@ -155,12 +181,6 @@ export function ReservationFlow() {
         if (enteredFinished && !resuming)
             useReservationStore.getState().reset();
     }, [enteredFinished, resuming]);
-
-    // 예약 플로우 진입 시 1회 GA begin_checkout 전송
-    // (Pixel InitiateCheckout 은 인트로 "예약 시작하기" 클릭에서 발송)
-    useEffect(() => {
-        trackBeginCheckoutGA();
-    }, []);
 
     // 단계 이동 또는 인트로 모달 닫힘 직후 상단 스크롤 + 단계 제목 포커스
     useEffect(() => {
