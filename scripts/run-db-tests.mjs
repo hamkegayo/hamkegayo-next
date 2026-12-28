@@ -175,6 +175,10 @@ export const SUITES = [
         "예약 인계 장소 · 단계 1 미노출 · 단계 2 열람 경계 · 길이 제약 · 3년 파기 (#340)",
         [sql("test-reservation-handover-place.sql")],
     ],
+    [
+        "인계자·대체 인계자 정보 · 성인 인계가 아니면 저장 거절 · 3년 파기 (#342)",
+        [sql("test-reservation-handover-contact.sql")],
+    ],
     ["정산 계좌 열람 통제 (#51)", [npm("test:payout")]],
     [
         "이메일 인증 연락처 변경 · 목적/대상/일회 소비 (#64)",
