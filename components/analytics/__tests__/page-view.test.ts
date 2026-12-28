@@ -148,6 +148,10 @@ describe("Pixel 스니펫", () => {
 
     it("자동 history 전송을 끄고, 미뤄진 로드면 PageView 를 넣지 않는다", () => {
         expect(metaPixelSnippet("1", true)).toContain("disablePushState=true");
+        // 없으면 두 번째부터의 수동 PageView 가 버려진다
+        expect(metaPixelSnippet("1", true)).toContain(
+            "allowDuplicatePageViews=true",
+        );
         expect(metaPixelSnippet("1", true)).toContain("'PageView'");
         expect(metaPixelSnippet("1", false)).not.toContain("'PageView'");
     });

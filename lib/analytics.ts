@@ -88,7 +88,7 @@ export function initGa(gaId: string): void {
         dataLayer.push(arguments);
     };
     window.gtag("js", new Date());
-    const referrer = sanitizeUrl(document.referrer);
+    const referrer = sanitizeUrl(document.referrer, window.location.host);
     if (referrer) window.gtag("set", { page_referrer: referrer });
     const { pathname, search } = window.location;
     const page = sanitizePageUrl(window.location.origin, pathname + search);
@@ -110,6 +110,7 @@ function sendGaPageView(page: ReturnType<typeof sanitizePageUrl>): void {
  *  - `autoConfig` 끔 — 버튼 클릭 등의 자동 수집은 pixel() 의 주소 검사를 거치지 않는다.
  *  - `disablePushState` — 라우트 변경은 trackPageView 가 보낸다. Pixel 의 자동 전송은
  *    주소를 거르지 못하고 수동 전송과 겹친다.
+ *  - `allowDuplicatePageViews` — 없으면 fbevents.js 가 두 번째부터의 수동 PageView 를 버린다.
  *  - `pageView` — 내부 식별자가 있는 주소로 진입해 로드를 미뤘다면 false.
  *    주소가 정리되는 라우트 변경에서 trackPageView 가 보낸다.
  */
@@ -123,6 +124,7 @@ t.src=v;s=b.getElementsByTagName(e)[0];
 s.parentNode.insertBefore(t,s)}(window,document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
 fbq.disablePushState=true;
+fbq.allowDuplicatePageViews=true;
 fbq('set','autoConfig',false,'${pixelId}');
 fbq('init','${pixelId}');${pageView ? "fbq('track','PageView');" : ""}`;
 }

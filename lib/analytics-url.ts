@@ -39,10 +39,6 @@ const DYNAMIC_PATHS: [RegExp, string][] = [
     [/^(\/mypage\/reservations)\/[^/]+/, "$1/[id]"],
     [/^(\/partner\/(?:management|reports|requests))\/[^/]+/, "$1/[id]"],
     [/^(\/admin\/reservations)\/[^/]+/, "$1/[id]"],
-    [
-        /^\/review\/(?!(?:write|publication-consent)(?:\/|$))[^/]+/,
-        "/review/[id]",
-    ],
 ];
 
 function sanitizePathname(pathname: string): string {
@@ -93,12 +89,13 @@ export function sanitizePageUrl(
 }
 
 /**
- * 전체 URL(referrer 등) 정제. 읽을 수 없으면 빈 문자열.
- * `android-app://` 처럼 origin 이 "null" 인 스킴이 있어 protocol · host 로 조립한다.
+ * referrer 정제. 우리 서비스(`ownHost`) 주소에만 규칙을 적용하고, 외부 주소는 유입 분석에
+ * 쓰이므로 그대로 둔다. 읽을 수 없으면 빈 문자열.
  */
-export function sanitizeUrl(url: string): string {
+export function sanitizeUrl(url: string, ownHost: string): string {
     try {
         const { protocol, host, pathname, search } = new URL(url);
+        if (host !== ownHost) return url;
         return `${protocol}//${host}${sanitizePath(`${pathname}${search}`)}`;
     } catch {
         return "";

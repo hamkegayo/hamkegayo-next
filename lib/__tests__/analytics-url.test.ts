@@ -50,23 +50,28 @@ describe("sanitizePageUrl", () => {
         expect(sanitizePath(`/login${search}`)).toContain("utm_source=meta");
     });
 
-    it("referrer 도 같은 기준으로 거른다", () => {
-        expect(sanitizeUrl(`${ORIGIN}/reservation?rid=x&pay=done`)).toBe(
+    it("우리 서비스 referrer 는 같은 기준으로 거른다", () => {
+        const host = "hamkegayo.kr";
+        expect(sanitizeUrl(`${ORIGIN}/reservation?rid=x&pay=done`, host)).toBe(
             `${ORIGIN}/reservation?pay=done`,
         );
-        expect(sanitizeUrl("")).toBe("");
+        expect(sanitizeUrl(`${ORIGIN}/pay/secret-token`, host)).toBe(
+            `${ORIGIN}/pay/[token]`,
+        );
+        expect(sanitizeUrl("", host)).toBe("");
     });
 
-    it("http(s) 가 아닌 referrer 를 깨뜨리지 않는다", () => {
-        expect(sanitizeUrl("android-app://com.google.android.gm/")).toBe(
-            "android-app://com.google.android.gm/",
-        );
+    it.each([
+        "https://x.com/review/abc?q=1",
+        "https://example.com/pay/abc?token=1",
+        "android-app://com.google.android.gm/",
+    ])("외부 referrer 는 그대로 둔다: %s", (url) => {
+        expect(sanitizeUrl(url, "hamkegayo.kr")).toBe(url);
     });
 
     it.each([
         ["/pay/secret-token", "/pay/[token]"],
         ["/mypage/reservations/uuid-1", "/mypage/reservations/[id]"],
-        ["/review/uuid-1", "/review/[id]"],
         ["/partner/management/uuid-1", "/partner/management/[id]"],
         ["/partner/reports/uuid-1", "/partner/reports/[id]"],
         ["/partner/requests/uuid-1", "/partner/requests/[id]"],
@@ -81,6 +86,7 @@ describe("sanitizePageUrl", () => {
     it.each([
         "/pay/result",
         "/review",
+        "/review/uuid-1",
         "/review/write",
         "/review/publication-consent",
         "/mypage/reservations",
