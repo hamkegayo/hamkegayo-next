@@ -110,6 +110,59 @@ export async function resumeReservation(
     };
 }
 
+export type PurchaseSummary = {
+    /** 결제 건 식별자(payments.id) — 전환 이벤트 중복 방지용 */
+    paymentId: string;
+    /** 실제 카드 결제 금액(원) — 포인트·쿠폰 할인 후 PG 승인 금액 */
+    amount: number;
+    plan: string;
+};
+
+/**
+ * 결제 완료 전환(GA4 purchase / Meta Purchase) 전송에 필요한 값 (#336).
+ *
+ *  **서버가 PAID 로 확정한 선결제(BASE) 행**이 있을 때만 돌려준다 — 쿼리스트링만 믿고 구매 전환을
+ *  보내지 않기 위해서다. 추가결제(EXTENSION)는 집계 대상이 아니다.
+ *  RLS 가 적용된 고객 세션으로만 읽는다. payments 에는 관리자 SELECT 정책도 있어
+ *  예약 소유자를 한 번 더 대조한다.
+ */
+export async function getPurchaseSummary(
+    reservationId: string,
+): Promise<PurchaseSummary | null> {
+    const supabase = await createClient();
+    const {
+        data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data: payment, error } = await supabase
+        .from("payments")
+        .select(
+            "id, gross_amount, discount_amount, reservations!inner(plan, customer_id)",
+        )
+        .eq("reservation_id", reservationId)
+        .eq("reservations.customer_id", user.id)
+        .eq("type", "BASE")
+        .eq("status", "PAID")
+        .order("paid_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (error) {
+        console.error("[reservation] 결제 요약 조회 실패", error);
+        return null;
+    }
+    if (!payment) return null;
+
+    const reservation = payment.reservations as unknown as {
+        plan: string | null;
+    };
+    return {
+        paymentId: payment.id,
+        amount: Math.max(0, payment.gross_amount - payment.discount_amount),
+        plan: reservation.plan ?? "basic",
+    };
+}
+
 /**
  * 신규 방식(#300) 결제 화면 준비 — 결제 기한 창을 연다.
  *

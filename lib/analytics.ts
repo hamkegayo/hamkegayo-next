@@ -7,7 +7,9 @@
  *  - 개인정보(이름·이메일·전화·주소·병원명·환자/보호자 정보·생년월일·성별·진료 내용·
  *    예약 상세·리포트·결제/카드 정보)는 파라미터로 절대 전송하지 않는다.
  *    (고급 매칭은 개인정보처리방침 정비 후 별도 도입 예정 — 현재 미적용)
- *  - 결제 승인 완료 이벤트(GA4 purchase / Pixel Purchase)는 보류 상태라 보내지 않는다.
+ *  - 결제 승인 완료 이벤트(GA4 purchase / Pixel Purchase)는 예약 선결제(BASE)만 결제 건당 1회 보낸다.
+ *    추가결제(EXTENSION)는 보내지 않고, 취소·환불은 차감하지 않는다. 금액은 실제 카드 결제액만 싣고
+ *    카드 정보는 보내지 않는다.
  *  - 기존 GA4 호출은 유지하고, 같은 지점에 Meta Pixel 호출을 나란히 둔다.
  *  - 이벤트 파라미터에는 채널(method)·버튼 위치(location)·상품 코드·금액 같은 비식별 값만 넣는다.
  */
@@ -21,7 +23,7 @@ declare global {
     }
 }
 
-type GaParams = Record<string, string | number | boolean>;
+type GaParams = Record<string, unknown>;
 type PixelParams = Record<string, unknown>;
 
 const IS_DEV = process.env.NODE_ENV !== "production";
@@ -53,8 +55,8 @@ export function gaEvent(name: string, params?: GaParams): void {
  *  - 개발 환경에서는 콘솔 로그로도 확인할 수 있게 남긴다(실제 발송은 스크립트가 로드된
  *    경우에만 — dev 는 NEXT_PUBLIC_ANALYTICS_DEBUG=true 일 때만 로드).
  */
-function pixel(name: string, params?: PixelParams): void {
-    const options = { eventID: eventId() };
+function pixel(name: string, params?: PixelParams, id?: string): void {
+    const options = { eventID: id ?? eventId() };
     if (IS_DEV || DEBUG) {
         console.log("[pixel]", name, params ?? {}, options);
     }
@@ -187,4 +189,119 @@ export function trackContact(
 /** 예약하기(/reservation) CTA 클릭 — 어떤 버튼에서 예약으로 넘어갔는지 구분한다 (#336) */
 export function trackReservationCta(location: ReservationCtaLocation): void {
     gaEvent("reservation_cta_click", { location });
+}
+
+/* ---------- 결제 완료 (Purchase) ---------- */
+
+const PURCHASE_TRACKED_PREFIX = "hamkegayo:purchase-tracked:";
+/** gtag·fbq 스크립트가 afterInteractive 로 늦게 올라오는 경우를 기다리는 한도 */
+const PURCHASE_READY_TIMEOUT_MS = 8000;
+const PURCHASE_READY_POLL_MS = 250;
+/** 같은 페이지에서 동시에 두 번 불리는 경우(StrictMode 등)를 막는 진행 중 표시 */
+const purchaseInFlight = new Set<string>();
+
+export type PurchaseInput = {
+    /** 결제 건 식별자(payments.id). 중복 전송 방지·GA4 transaction_id·Pixel eventID 로만 쓴다 */
+    paymentId: string;
+    /** 실제 카드 결제 금액(원) — 포인트·쿠폰 할인 후 PG 승인 금액 */
+    amount: number;
+    plan?: PlanCode;
+};
+
+type PurchaseTool = "gtag" | "fbq";
+
+function purchaseKey(tool: PurchaseTool, paymentId: string): string {
+    return `${PURCHASE_TRACKED_PREFIX}${tool}:${paymentId}`;
+}
+
+function purchaseTracked(tool: PurchaseTool, paymentId: string): boolean {
+    try {
+        return localStorage.getItem(purchaseKey(tool, paymentId)) !== null;
+    } catch {
+        return false;
+    }
+}
+
+function markPurchaseTracked(tool: PurchaseTool, paymentId: string): void {
+    try {
+        localStorage.setItem(purchaseKey(tool, paymentId), "1");
+    } catch {
+        // 저장할 수 없으면 새로고침 중복은 GA4 transaction_id · Pixel eventID 에 맡긴다
+    }
+}
+
+function sendPurchase(tool: PurchaseTool, input: PurchaseInput): void {
+    const { paymentId, amount, plan } = input;
+    const info = plan ? PLAN_INFO[plan] : undefined;
+    if (tool === "gtag") {
+        gaEvent("purchase", {
+            transaction_id: paymentId,
+            value: amount,
+            currency: "KRW",
+            ...(info
+                ? {
+                      items: [
+                          {
+                              item_id: plan,
+                              item_name: info.label,
+                              price: amount,
+                              quantity: 1,
+                          },
+                      ],
+                  }
+                : {}),
+        });
+        return;
+    }
+    pixel(
+        "Purchase",
+        {
+            value: amount,
+            currency: "KRW",
+            ...(info
+                ? {
+                      content_name: info.label,
+                      content_ids: [plan],
+                      content_type: "product",
+                  }
+                : {}),
+        },
+        paymentId,
+    );
+}
+
+/**
+ * 결제 승인 완료 — GA4 purchase / Meta Pixel Purchase (#336).
+ *
+ *  - 도구별로 결제 건(paymentId)당 1회만 보내고 localStorage 에 남긴다(새로고침·재방문 중복 방지).
+ *  - 결제창 복귀 직후에는 gtag·fbq 가 아직 없을 수 있어 최대 8초 기다리며, 올라온 도구부터 보낸다.
+ *    한쪽이 늦거나 없어도 다른 쪽 전송을 잃지 않는다.
+ *  - 동의가 없거나 스크립트가 로드되지 않으면(운영 호스트 밖 등) 보내지 않고 기록도 남기지 않는다.
+ */
+export async function trackPurchaseOnce(input: PurchaseInput): Promise<void> {
+    const { paymentId, amount } = input;
+    if (!canTrack() || !paymentId || !Number.isFinite(amount) || amount < 0) {
+        return;
+    }
+    if (purchaseInFlight.has(paymentId)) return;
+    purchaseInFlight.add(paymentId);
+    try {
+        let pending = (["gtag", "fbq"] as const).filter(
+            (tool) => !purchaseTracked(tool, paymentId),
+        );
+        const deadline = Date.now() + PURCHASE_READY_TIMEOUT_MS;
+        // 기다리는 사이 동의가 철회될 수 있어 매번 다시 확인한다
+        while (pending.length > 0 && canTrack()) {
+            pending = pending.filter((tool) => {
+                if (typeof window[tool] !== "function") return true;
+                sendPurchase(tool, input);
+                markPurchaseTracked(tool, paymentId);
+                return false;
+            });
+            if (pending.length === 0 || Date.now() >= deadline) return;
+            await new Promise((r) => setTimeout(r, PURCHASE_READY_POLL_MS));
+        }
+    } finally {
+        purchaseInFlight.delete(paymentId);
+    }
 }

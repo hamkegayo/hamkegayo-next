@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { useReservationStore } from "../_store/reservation-store";
 import { resumeReservation } from "../_actions/payment";
+import { reportPurchase } from "../_lib/report-purchase";
 import { paymentErrorMessage, resumeStepFor } from "../_lib/flow-branch";
 import { IntroModal } from "./intro-modal";
 import { preferredScrollBehavior } from "./fields";
@@ -41,6 +42,9 @@ export function ReservationFlow() {
 
     useEffect(() => {
         if (!pay || !rid) return;
+
+        // 결제 승인 복귀 — 화면 복원과 별개로 전환 이벤트를 보낸다 (#336).
+        if (pay === "done") void reportPurchase(rid);
 
         let alive = true;
         (async () => {
