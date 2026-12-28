@@ -309,39 +309,42 @@ export function StepReview() {
                                     ]
                                 }
                             />
-                            {data.handoverName && (
-                                <Readonly
-                                    label="인계자"
-                                    value={`${data.handoverName}${
-                                        data.handoverRelation
-                                            ? ` (${data.handoverRelation})`
-                                            : ""
-                                    }${
-                                        data.handoverPhone
-                                            ? ` · ${data.handoverPhone}`
-                                            : ""
-                                    }`}
-                                />
-                            )}
+                            {/* 독립 귀가로 바꿔도 입력값은 남아 있어 종료 방식으로 가린다 (#342) */}
                             {data.endMethod === "ADULT_HANDOVER" && (
-                                <Readonly
-                                    label="인계 장소 및 상세 정보"
-                                    value={data.handoverPlace}
-                                />
-                            )}
-                            {data.backupHandoverName && (
-                                <Readonly
-                                    label="대체 인계자"
-                                    value={`${data.backupHandoverName}${
-                                        data.backupHandoverRelation
-                                            ? ` (${data.backupHandoverRelation})`
-                                            : ""
-                                    }${
-                                        data.backupHandoverPhone
-                                            ? ` · ${data.backupHandoverPhone}`
-                                            : ""
-                                    }`}
-                                />
+                                <>
+                                    {data.handoverName && (
+                                        <Readonly
+                                            label="인계자"
+                                            value={`${data.handoverName}${
+                                                data.handoverRelation
+                                                    ? ` (${data.handoverRelation})`
+                                                    : ""
+                                            }${
+                                                data.handoverPhone
+                                                    ? ` · ${data.handoverPhone}`
+                                                    : ""
+                                            }`}
+                                        />
+                                    )}
+                                    <Readonly
+                                        label="인계 장소 및 상세 정보"
+                                        value={data.handoverPlace}
+                                    />
+                                    {data.backupHandoverName && (
+                                        <Readonly
+                                            label="대체 인계자"
+                                            value={`${data.backupHandoverName}${
+                                                data.backupHandoverRelation
+                                                    ? ` (${data.backupHandoverRelation})`
+                                                    : ""
+                                            }${
+                                                data.backupHandoverPhone
+                                                    ? ` · ${data.backupHandoverPhone}`
+                                                    : ""
+                                            }`}
+                                        />
+                                    )}
+                                </>
                             )}
                             <Readonly
                                 label="도착·진행상황 통보"

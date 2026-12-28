@@ -128,6 +128,9 @@ export async function createReservation(
         };
     }
 
+    const handover = (value?: string) =>
+        v.endMethod === "ADULT_HANDOVER" ? value?.trim() || null : null;
+
     const row = {
         customer_id: user.id,
         status: "MATCHING" as const,
@@ -176,19 +179,17 @@ export async function createReservation(
         transport_to: v.transportTo,
         transport_home: v.transportHome,
         end_method: v.endMethod,
-        // 독립 귀가면 인계자를 받지 않았다. 빈 문자열 대신 null 로 넣어
-        // "등록되지 않음" 과 "빈 값" 이 구분되게 한다.
-        handover_name: v.handoverName?.trim() || null,
-        handover_relation: v.handoverRelation?.trim() || null,
-        handover_phone: v.handoverPhone?.trim() || null,
-        // 화면에 남아 있던 값이 따라오지 않게 성인 인계일 때만 저장한다 (#340).
-        handover_place:
-            v.endMethod === "ADULT_HANDOVER"
-                ? v.handoverPlace?.trim() || null
-                : null,
-        backup_handover_name: v.backupHandoverName?.trim() || null,
-        backup_handover_relation: v.backupHandoverRelation?.trim() || null,
-        backup_handover_phone: v.backupHandoverPhone?.trim() || null,
+        // 인계 정보는 성인 인계일 때만 저장한다 (#340, #342). 폼은 입력칸을 숨길 뿐
+        // 값을 지우지 않는다. 이용자 본인이 아닌 제3자의 개인정보이고 독립 귀가에는
+        // 필요 없으므로 서버에서 버린다.
+        // 빈 문자열 대신 null 로 넣어 "등록되지 않음" 과 "빈 값" 이 구분되게 한다.
+        handover_name: handover(v.handoverName),
+        handover_relation: handover(v.handoverRelation),
+        handover_phone: handover(v.handoverPhone),
+        handover_place: handover(v.handoverPlace),
+        backup_handover_name: handover(v.backupHandoverName),
+        backup_handover_relation: handover(v.backupHandoverRelation),
+        backup_handover_phone: handover(v.backupHandoverPhone),
 
         duration_minutes: quote.durationMinutes,
         hourly_rate: quote.hourlyRate,
