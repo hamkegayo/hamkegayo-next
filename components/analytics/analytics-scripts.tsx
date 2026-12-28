@@ -1,9 +1,12 @@
 "use client";
 
+import { Suspense, useEffect, useState } from "react";
 import Script from "next/script";
-import { GoogleAnalytics } from "@next/third-parties/google";
+import { useSearchParams } from "next/navigation";
 
 import { useConsent } from "@/hooks/use-consent";
+import { initGa, metaPixelSnippet } from "@/lib/analytics";
+import { hasInternalQuery } from "@/lib/analytics-url";
 
 const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
@@ -22,6 +25,41 @@ function isProductionHost(): boolean {
     return PRODUCTION_HOSTS.includes(window.location.hostname);
 }
 
+function GoogleAnalyticsLoader({ gaId }: { gaId: string }) {
+    useEffect(() => {
+        initGa(gaId);
+    }, [gaId]);
+
+    return (
+        <Script
+            id="ga-js"
+            src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+            strategy="afterInteractive"
+        />
+    );
+}
+
+/**
+ * Meta Pixel 은 수집 URL 을 덮어쓸 수 없어, 주소에 내부 식별자가 있는 동안은 로드하지
+ * 않는다 (#349). 결제 복귀(`?pay=&rid=`)는 예약 화면이 쿼리를 지운 뒤 로드된다.
+ * 주소창은 건드리지 않는다. 한 번 삽입한 스크립트는 다시 실행되지 않는다.
+ *
+ * ⚠️ 루트 레이아웃에서 PageViewTracker 보다 앞에 있어야 한다. 미뤄진 로드의 PageView 는
+ *    같은 라우트 변경에서 뒤이어 실행되는 PageViewTracker 가 보낸다.
+ */
+function MetaPixelLoader({ pixelId }: { pixelId: string }) {
+    const search = useSearchParams().toString();
+    const [deferred] = useState(() => hasInternalQuery(search));
+
+    if (hasInternalQuery(search)) return null;
+
+    return (
+        <Script id="meta-pixel" strategy="afterInteractive">
+            {metaPixelSnippet(pixelId, !deferred)}
+        </Script>
+    );
+}
+
 /**
  * GA4 + Meta Pixel 스크립트 로더.
  * 운영 도메인(또는 디버그) + 동의(granted) + ID 존재 시에만 스크립트를 삽입한다.
@@ -35,20 +73,12 @@ export function AnalyticsScripts() {
 
     return (
         <>
-            {GA_ID ? <GoogleAnalytics gaId={GA_ID} /> : null}
+            {GA_ID ? <GoogleAnalyticsLoader gaId={GA_ID} /> : null}
 
             {PIXEL_ID ? (
-                <Script id="meta-pixel" strategy="afterInteractive">
-                    {`!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window,document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init','${PIXEL_ID}');fbq('track','PageView');`}
-                </Script>
+                <Suspense fallback={null}>
+                    <MetaPixelLoader pixelId={PIXEL_ID} />
+                </Suspense>
             ) : null}
         </>
     );
