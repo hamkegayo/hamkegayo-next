@@ -106,7 +106,7 @@ describe("동의 게이트", () => {
 
 describe("결제 완료 purchase / Purchase (Task 6)", () => {
     const input = {
-        paymentId: "pay-1",
+        transactionId: "hash-1",
         amount: 30000,
         plan: "basic" as const,
     };
@@ -121,7 +121,7 @@ describe("결제 완료 purchase / Purchase (Task 6)", () => {
                 "event",
                 "purchase",
                 {
-                    transaction_id: "pay-1",
+                    transaction_id: "hash-1",
                     value: 30000,
                     currency: "KRW",
                     items: [
@@ -146,7 +146,7 @@ describe("결제 완료 purchase / Purchase (Task 6)", () => {
                     content_ids: ["basic"],
                     content_type: "product",
                 },
-                { eventID: "pay-1" },
+                { eventID: "hash-1" },
             ],
         ]);
     });

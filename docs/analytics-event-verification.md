@@ -28,9 +28,10 @@
 
 - **대상**: 예약 선결제(`payments.type = 'BASE'`, `status = 'PAID'`)만. 서버에서 본인 결제를 확인한 뒤 보낸다.
 - **금액**: `value` 는 쿠폰·포인트 할인 후 실제 카드 결제액(`gross_amount - discount_amount`), `currency` 는 `KRW`.
-- **파라미터**: GA4 는 `transaction_id`(결제 건 ID)·`value`·`currency`·`items`, Pixel 은 `value`·`currency`·
-  `content_name`·`content_ids`·`content_type` 이고 `eventID` 는 결제 건 ID 다. 개인정보·예약 상세는 넣지 않는다.
-- **중복 방지**: 도구별로 Local Storage `hamkegayo:purchase-tracked:{gtag|fbq}:{결제 건 ID}` 에 기록한다.
+- **파라미터**: GA4 는 `transaction_id`(결제 건 ID 의 SHA-256 해시)·`value`·`currency`·`items`, Pixel 은 `value`·`currency`·
+  `content_name`·`content_ids`·`content_type` 이고 `eventID` 는 `transaction_id` 와 같은 해시다.
+  원본 결제 건 ID 는 브라우저·Google·Meta 로 나가지 않는다. 개인정보·예약 상세는 넣지 않는다.
+- **중복 방지**: 도구별로 Local Storage `hamkegayo:purchase-tracked:{gtag|fbq}:{결제 건 ID 해시}` 에 기록한다.
   동의를 거부·철회하면 이 기록을 지운다.
 - **대기**: 결제창에서 돌아온 직후 스크립트가 늦으면 최대 8초 기다린다. 동의가 없거나 끝내 로드되지 않으면
   보내지 않고 기록도 남기지 않는다.
@@ -66,7 +67,7 @@
     - 예약 선결제 완료 → `Purchase` (`value` 가 카드 결제액과 같고 `currency` 가 `KRW`). 운영 도메인에서는 실제
       청구가 일어나므로 확인 후 환불하거나, 결제 테스트 키를 쓰는 로컬·프리뷰에서 디버그 모드로 확인한다.
       완료 화면을 새로고침해도 다시 뜨지 않아야 한다.
-4. **Meta Pixel Helper** (Chrome 확장)로도 같은 이벤트가 보이는지 확인한다. 이벤트 ID(`eventID`)는 `Purchase` 만 결제 건 ID 로 고정이고, 나머지는 매번 달라야 한다.
+4. **Meta Pixel Helper** (Chrome 확장)로도 같은 이벤트가 보이는지 확인한다. 이벤트 ID(`eventID`)는 `Purchase` 만 결제 건 ID 의 SHA-256 해시로 고정이고, 나머지는 매번 달라야 한다.
 5. 광고 차단 확장이 켜져 있으면 Test events 에 안 뜬다. 끄고 확인한다.
 
 ## GA4 DebugView 로 확인

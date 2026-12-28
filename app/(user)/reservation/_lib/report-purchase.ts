@@ -13,7 +13,7 @@ export async function reportPurchase(reservationId: string): Promise<void> {
         const summary = await getPurchaseSummary(reservationId);
         if (!summary) return;
         await trackPurchaseOnce({
-            paymentId: summary.paymentId,
+            transactionId: summary.transactionId,
             amount: summary.amount,
             plan: Object.hasOwn(PLAN_INFO, summary.plan)
                 ? (summary.plan as PlanCode)

@@ -18,7 +18,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     mockConsent.mockReturnValue(true);
     mockSummary.mockResolvedValue({
-        paymentId: "pay-1",
+        transactionId: "hash-1",
         amount: 30000,
         plan: "plus",
     });
@@ -37,7 +37,7 @@ describe("reportPurchase", () => {
         await reportPurchase("res-1");
         expect(mockSummary).toHaveBeenCalledWith("res-1");
         expect(mockTrack).toHaveBeenCalledWith({
-            paymentId: "pay-1",
+            transactionId: "hash-1",
             amount: 30000,
             plan: "plus",
         });
