@@ -1,7 +1,7 @@
 # GA4 · Meta Pixel 이벤트 확인 가이드 (#336)
 
 광고 집행 전에 전환 이벤트가 GA4 와 Meta 에 같은 기준으로 들어오는지 확인하는 절차다.
-전송 코드는 `lib/analytics.ts` 에 있다.
+전송 코드는 `lib/analytics.ts`, 유입 경로 저장은 `lib/attribution.ts` 에 있다.
 
 ## 이벤트 기준표
 
@@ -28,7 +28,6 @@
 아래는 이 코드에 **없다.** 확인 대상이 아니며, 도입 시 이 문서를 함께 갱신한다.
 
 - **결제 완료 이벤트** (GA4 `purchase` / Pixel `Purchase`): 보류. 지금은 결제 완료 시점에 보내는 전환 이벤트가 없다.
-- **최초 유입 경로(UTM·`fbclid`·`gclid`) 저장**: 개인정보처리방침 개정 후 별도로 진행한다. 지금은 저장하지 않는다.
 
 ## 이벤트가 나가는 조건
 
@@ -36,7 +35,7 @@
 
 1. **운영 도메인**: `hamkegayo.kr` 또는 `www.hamkegayo.kr`. 프리뷰·`*.vercel.app` 에서는 스크립트를 로드하지 않는다.
    로컬·프리뷰에서만 `.env.local` 에 `NEXT_PUBLIC_ANALYTICS_DEBUG=true` 를 넣어 검증하고, 확인 후 되돌린다.
-2. **쿠키 배너에서 "동의"**: 거부하거나 선택하지 않으면 GA4·Pixel 스크립트도, 이벤트도 없다.
+2. **쿠키 배너에서 "동의"**: 거부하거나 선택하지 않으면 GA4·Pixel 스크립트도, 이벤트도, 유입 경로 저장도 없다.
 3. `NEXT_PUBLIC_GA_MEASUREMENT_ID` · `NEXT_PUBLIC_META_PIXEL_ID` 환경 변수가 설정돼 있다.
 
 ## Meta 이벤트 관리자 Test events 로 확인
@@ -64,3 +63,32 @@
 
 1. 시크릿 창에서 운영 도메인을 열고 배너에서 **거부**한다.
 2. Pixel Helper 에 Pixel 이 감지되지 않고, DebugView·Test events 에 아무 이벤트도 뜨지 않아야 한다.
+3. 개발자 도구 → Application → Local Storage 에 `hamkegayo:first-touch` 키가 없어야 한다.
+
+## 최초 유입 경로(UTM) 확인
+
+1. 시크릿 창에서 `https://hamkegayo.kr/service?utm_source=meta&utm_medium=cpc&utm_campaign=test` 를 열고 **동의**한다.
+   (이미 동의한 창이면 바로 열어도 된다. 배너에서 나중에 동의해도 URL 에 값이 남아 있으면 저장된다.)
+2. Local Storage 의 `hamkegayo:first-touch` 에 `utm_*`, `fbclid`/`gclid`(있을 때), 랜딩 경로, 시각이 저장돼 있어야 한다.
+3. 다른 페이지(`/faq` 등)를 거치거나 다른 UTM 링크를 열어도 값이 바뀌지 않아야 한다(first-touch, 브라우저 최대 90일).
+4. 이 창에서 예약을 생성하면 관리자 → 예약 상세의 "최초 유입 경로" 에 같은 값이 표시된다.
+   동의하지 않았거나 캠페인 링크로 들어오지 않은 예약은 "기록 없음" 이다.
+   관리자 상세 화면은 신규 배정 방식(`admin_direct`) 예약에만 있다.
+5. 캠페인 신호(`utm_*` · `fbclid` · `gclid`)가 있는 방문만 저장한다. 신호 없는 방문은 저장하지 않는다.
+6. 예약에 연동한 값은 예약 생성 후 1년이 지나면 매일 크론(`reservation-attribution-purge`)이 비운다.
+7. 비로그인 상태로 `/reservation?utm_...` 광고 링크에 들어오면 `/?blocked=auth` 로 돌려보내며 캠페인
+   파라미터(`utm_*` 5종 · `fbclid` · `gclid`)는 유지한다. 이 경우 **랜딩 경로는 `/` 로 기록된다.**
+8. 의도된 한계: 동의 전에는 아무것도 저장하지 않는다. 배너에 답하지 않고 다른 페이지로 이동한 뒤
+   (또는 로그인 안내 창을 닫아 주소의 값이 사라진 뒤) 동의하면 최초 URL 의 UTM 은 저장되지 않는다.
+
+## 동의 철회 시 삭제 확인
+
+1. 위 절차로 값을 저장하고 예약을 만든 **로그인 상태**의 창에서 푸터의 "쿠키 설정" → **거부**를 누른다.
+2. 페이지가 새로고침되고 Local Storage 의 `hamkegayo:first-touch` 키가 없어야 한다.
+3. 관리자 예약 상세의 "최초 유입 경로" 가 "기록 없음" 이어야 한다. 그 회원의 다른 예약도 마찬가지다.
+4. 다른 회원의 예약 값은 그대로여야 한다.
+5. **로그아웃 상태에서 거부하면 브라우저 저장분만 바로 지워진다.** Local Storage 에
+   `hamkegayo:first-touch-clear-pending` 표시가 남고, 같은 브라우저에서 로그인해 페이지를 열거나 옮기면
+   예약 값을 지우고 표시도 사라진다.
+6. 삭제 요청이 실패하거나 3초를 넘기면 안내 토스트가 뜨고 같은 방식으로 다시 시도한다
+   (개발자 도구에서 `clear_my_reservation_attribution` 요청을 차단해 확인할 수 있다).

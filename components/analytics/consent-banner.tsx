@@ -21,8 +21,10 @@ export function ConsentBanner() {
             <div className="border-border bg-popover text-popover-foreground mx-auto flex max-w-3xl flex-col gap-4 rounded-2xl border p-5 shadow-lg sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-description-foreground text-sm leading-relaxed">
                     함께가요는 서비스 개선과 마케팅을 위해 GA4·Meta Pixel 쿠키를
-                    사용합니다. 동의하시면 방문·전환 통계 수집에 활용됩니다.
-                    거부하셔도 서비스 이용에는 영향이 없습니다.
+                    사용합니다. 동의하시면 방문·전환 통계를 수집하고, 광고 성과
+                    측정을 위해 최초 유입 경로를 저장합니다(브라우저 최대 90일,
+                    예약 연동 시 최대 1년, 동의 철회 시 삭제). 거부하셔도 서비스
+                    이용에는 영향이 없습니다.
                 </p>
                 <div className="flex shrink-0 gap-2">
                     <button

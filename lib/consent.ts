@@ -6,6 +6,14 @@ export type ConsentValue = "granted" | "denied";
 
 export const CONSENT_STORAGE_KEY = "hamkegayo:analytics-consent";
 
+/**
+ * 동의를 전제로 저장하는 1st-party 저장소 키들.
+ * 최초 유입 경로(lib/attribution.ts) — 개인정보처리방침 제2조·제8조 ②에 따라 동의가 없으면
+ * 저장하지 않고, 동의 거부·철회로 바뀌면 여기서 지운다.
+ */
+export const ATTRIBUTION_STORAGE_KEY = "hamkegayo:first-touch";
+const CONSENT_GATED_STORAGE_KEYS = [ATTRIBUTION_STORAGE_KEY];
+
 /** 저장된 동의값 (미선택이면 null) */
 export function readConsent(): ConsentValue | null {
     if (typeof window === "undefined") return null;
@@ -20,6 +28,12 @@ export function readConsent(): ConsentValue | null {
 export function writeConsent(value: ConsentValue): void {
     try {
         localStorage.setItem(CONSENT_STORAGE_KEY, value);
+        // 동의가 아닌 값(거부·철회)이면 동의를 전제로 저장한 데이터를 함께 지운다.
+        if (value !== "granted") {
+            for (const key of CONSENT_GATED_STORAGE_KEYS) {
+                localStorage.removeItem(key);
+            }
+        }
     } catch {
         // localStorage 접근 불가(프라이빗 모드 등) 시 무시
     }

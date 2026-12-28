@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { CAMPAIGN_PARAM_KEYS } from "@/lib/attribution";
+
 // 로그인 필요 라우트 (역할별). 실제 페이지는 이후 마일스톤에서 추가되며,
 // 여기에 프리픽스만 등록하면 미들웨어가 자동으로 가드한다.
 const USER_PREFIXES = ["/mypage"];
@@ -51,6 +53,17 @@ const INCOMPLETE_ACCOUNT_PAGES = [
     "/privacy",
     "/refund-policy",
 ];
+
+// 광고 링크의 캠페인 파라미터 — 로그인 안내로 돌려보낼 때도 남긴다(#336 최초 유입 경로).
+// 허용 목록(CAMPAIGN_PARAM_KEYS)만 `?blocked=auth` 뒤에 이어 붙이고 다른 쿼리(토큰 등)는 버린다.
+export function loginRequiredSearch(params: URLSearchParams): string {
+    const next = new URLSearchParams({ blocked: "auth" });
+    for (const key of CAMPAIGN_PARAM_KEYS) {
+        const value = params.get(key);
+        if (value) next.set(key, value);
+    }
+    return `?${next.toString()}`;
+}
 
 function matches(pathname: string, prefixes: string[]): boolean {
     return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -106,7 +119,7 @@ export async function updateSession(request: NextRequest) {
         // 관리자 영역은 관리자 로그인으로 보낸다. 홈으로 보내면 운영자가 매번 헤맨다.
         // (로그인 화면 자체는 어차피 공개 경로라 이 분기가 더 드러내는 것은 없다)
         if (matches(pathname, ADMIN_PREFIXES)) return redirect(ADMIN_LOGIN);
-        return redirect("/", "?blocked=auth");
+        return redirect("/", loginRequiredSearch(request.nextUrl.searchParams));
     }
 
     if (user) {
