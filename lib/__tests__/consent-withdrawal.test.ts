@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // 동의 거부·철회 시 브라우저 + DB 유입 경로 삭제 (#336) — 개인정보처리방침 제8조 ②·제12조 ①②
 
-const { mockGetSession, mockRpc } = vi.hoisted(() => ({
+const { mockGetSession, mockRpc, mockToast } = vi.hoisted(() => ({
+    mockToast: vi.fn(),
     mockGetSession: vi.fn(),
     mockRpc: vi.fn(),
 }));
 
+vi.mock("sonner", () => ({ toast: { error: mockToast } }));
 vi.mock("@/utils/supabase/client", () => ({
     createClient: () => ({
         auth: { getSession: mockGetSession },
@@ -25,7 +27,11 @@ vi.mock("react", () => ({
 }));
 
 import { useConsent } from "@/hooks/use-consent";
-import { WITHDRAW_TIMEOUT_MS } from "@/lib/attribution-withdraw";
+import {
+    PENDING_CLEAR_KEY,
+    retryPendingAttributionClear,
+    WITHDRAW_TIMEOUT_MS,
+} from "@/lib/attribution-withdraw";
 import { ATTRIBUTION_STORAGE_KEY } from "@/lib/consent";
 
 let store: Map<string, string>;
@@ -92,5 +98,68 @@ describe("동의 거부·철회", () => {
         const pending = useConsent().reject();
         await vi.advanceTimersByTimeAsync(WITHDRAW_TIMEOUT_MS);
         await expect(pending).resolves.toBeUndefined();
+    });
+});
+
+describe("삭제 미완료 표시와 재시도", () => {
+    const signedIn = (id: string) =>
+        mockGetSession.mockResolvedValue({
+            data: { session: { user: { id } } },
+        });
+    const signedOut = () =>
+        mockGetSession.mockResolvedValue({ data: { session: null } });
+
+    it("성공하면 표시가 남지 않고 안내도 없다", async () => {
+        await useConsent().reject();
+        expect(store.has(PENDING_CLEAR_KEY)).toBe(false);
+        expect(mockToast).not.toHaveBeenCalled();
+    });
+
+    it("비로그인 거부는 표시를 남기고, 로그인 뒤 재시도해 지운다", async () => {
+        signedOut();
+        await useConsent().reject();
+        await retryPendingAttributionClear();
+        expect(mockRpc).not.toHaveBeenCalled();
+        expect(store.has(PENDING_CLEAR_KEY)).toBe(true);
+        expect(mockToast).not.toHaveBeenCalled();
+
+        signedIn("user-1");
+        await retryPendingAttributionClear();
+        expect(mockRpc).toHaveBeenCalledOnce();
+        expect(store.has(PENDING_CLEAR_KEY)).toBe(false);
+    });
+
+    it("실패하면 안내하고 표시를 남기며, 다음 로드에서 성공하면 지운다", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        mockRpc.mockResolvedValueOnce({ error: { message: "boom" } });
+        await useConsent().reject();
+        expect(mockToast).toHaveBeenCalledOnce();
+        expect(store.get(PENDING_CLEAR_KEY)).toBe("user-1");
+
+        await retryPendingAttributionClear();
+        expect(store.has(PENDING_CLEAR_KEY)).toBe(false);
+    });
+
+    it("시간 초과면 안내하고 표시를 남긴다", async () => {
+        vi.useFakeTimers();
+        mockRpc.mockReturnValue(new Promise(() => {}));
+        const pending = useConsent().reject();
+        await vi.advanceTimersByTimeAsync(WITHDRAW_TIMEOUT_MS);
+        await pending;
+        expect(mockToast).toHaveBeenCalledOnce();
+        expect(store.has(PENDING_CLEAR_KEY)).toBe(true);
+    });
+
+    it("다른 회원이 로그인해도 남의 미완료 요청을 소비하지 않는다", async () => {
+        store.set(PENDING_CLEAR_KEY, "user-1");
+        signedIn("user-2");
+        await retryPendingAttributionClear();
+        expect(mockRpc).not.toHaveBeenCalled();
+        expect(store.get(PENDING_CLEAR_KEY)).toBe("user-1");
+    });
+
+    it("표시가 없으면 아무 요청도 하지 않는다", async () => {
+        await retryPendingAttributionClear();
+        expect(mockGetSession).not.toHaveBeenCalled();
     });
 });

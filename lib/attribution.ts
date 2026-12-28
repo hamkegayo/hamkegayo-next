@@ -35,6 +35,9 @@ export type FirstTouch = {
 /** 저장 유효 기간 — 이 기간이 지나면 새 캠페인 방문이 다시 최초 유입이 된다 */
 export const ATTRIBUTION_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
 
+/** 최초 방문 시각의 미래 허용 오차 — 기기 시계가 앞선 경우를 감안한다 */
+export const CLOCK_SKEW_TOLERANCE_MS = 24 * 60 * 60 * 1000;
+
 /** UTM 값 최대 길이 (DB 체크 제약과 같은 값) */
 export const UTM_MAX_LENGTH = 100;
 /** fbclid · gclid 최대 길이 (DB 체크 제약과 같은 값) */
@@ -123,8 +126,13 @@ export function hasCampaignSignal(t: FirstTouch): boolean {
 /**
  * 외부 입력(localStorage · 서버 액션 인자)을 안전한 FirstTouch 로 만든다.
  * 캠페인 신호가 없거나 객체가 아니면 null.
+ * 최초 방문 시각이 보관 기간(90일)을 넘었거나 허용 오차보다 미래면 통째로 버린다.
+ * 시각이 없거나 읽을 수 없으면 시각만 null 로 둔다.
  */
-export function sanitizeFirstTouch(input: unknown): FirstTouch | null {
+export function sanitizeFirstTouch(
+    input: unknown,
+    now: Date = new Date(),
+): FirstTouch | null {
     if (typeof input !== "object" || input === null) return null;
     const o = input as Record<string, unknown>;
     const touch: FirstTouch = {
@@ -138,6 +146,11 @@ export function sanitizeFirstTouch(input: unknown): FirstTouch | null {
         landing_path: cleanLandingPath(o.landing_path),
         first_seen_at: cleanTimestamp(o.first_seen_at),
     };
+    if (touch.first_seen_at) {
+        const age = now.getTime() - Date.parse(touch.first_seen_at);
+        if (age >= ATTRIBUTION_WINDOW_MS || age < -CLOCK_SKEW_TOLERANCE_MS)
+            return null;
+    }
     return hasCampaignSignal(touch) ? touch : null;
 }
 
@@ -166,17 +179,17 @@ export function parseFirstTouch(
     for (const key of [...UTM_KEYS, ...CLICK_ID_KEYS]) {
         raw[key] = params.get(key);
     }
-    return sanitizeFirstTouch(raw);
+    return sanitizeFirstTouch(raw, now);
 }
 
 /* ---------- 저장소 (동의 게이트) ---------- */
 
-function readStored(): FirstTouch | null {
+function readStored(now: Date): FirstTouch | null {
     if (typeof window === "undefined") return null;
     try {
         const raw = localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
         if (!raw) return null;
-        const parsed = sanitizeFirstTouch(JSON.parse(raw));
+        const parsed = sanitizeFirstTouch(JSON.parse(raw), now);
         if (!parsed) localStorage.removeItem(ATTRIBUTION_STORAGE_KEY);
         return parsed;
     } catch {
@@ -202,7 +215,7 @@ function isFresh(touch: FirstTouch, now: Date): boolean {
 
 /** 보관 기간 안의 저장값. 지난 값은 지운다 */
 function readFresh(now: Date): FirstTouch | null {
-    const stored = readStored();
+    const stored = readStored(now);
     if (!stored) return null;
     if (isFresh(stored, now)) return stored;
     clearFirstTouch();

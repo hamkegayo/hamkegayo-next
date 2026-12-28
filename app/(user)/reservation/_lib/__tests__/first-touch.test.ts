@@ -2,20 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // 예약 생성 시 최초 유입 경로(UTM) 기록 (#336) — 개인정보처리방침 제2조·제8조 ②
 
-const { mockInsert, mockSingle, mockRpc, mockGetUser, adminUpdate } =
+const { mockInsert, mockSingle, mockRpc, mockGetUser, adminInsert } =
     vi.hoisted(() => {
         const mockSingle = vi.fn();
         const mockSelect = vi.fn(() => ({ single: mockSingle }));
         const mockInsert = vi.fn(() => ({ select: mockSelect }));
-        const adminUpdate = vi.fn(() => ({
-            eq: vi.fn(() => ({ eq: vi.fn(async () => ({ error: null })) })),
-        }));
+        const adminInsert = vi.fn(async () => ({ error: null }));
         return {
             mockInsert,
             mockSingle,
             mockRpc: vi.fn(),
             mockGetUser: vi.fn(),
-            adminUpdate,
+            adminInsert,
         };
     });
 
@@ -32,7 +30,14 @@ vi.mock("@/utils/supabase/server", () => ({
 }));
 vi.mock("@/utils/supabase/admin", () => ({
     createAdminClient: vi.fn(() => ({
-        from: vi.fn(() => ({ update: adminUpdate, delete: vi.fn() })),
+        from: vi.fn(() => ({
+            insert: adminInsert,
+            // 지역 코드 기록(recordRegionCodes)이 쓴다
+            update: vi.fn(() => ({
+                eq: vi.fn(() => ({ eq: vi.fn(async () => ({ error: null })) })),
+            })),
+            delete: vi.fn(),
+        })),
     })),
 }));
 vi.mock("@/lib/address-token.server", () => ({
@@ -57,6 +62,9 @@ vi.mock("@/lib/direct-assignment", () => ({
 import { kstToday } from "@/lib/format";
 import { addCalendarDays } from "@/lib/reservation-window";
 import { createReservation } from "../../_actions/reservation";
+
+// 90일 범위 검사를 받으므로 실행 시점 기준으로 만든다
+const SEEN_AT = new Date(Date.now() - 60_000).toISOString();
 
 function reservationInput() {
     const useDate = addCalendarDays(kstToday(), 3) ?? "2099-01-01";
@@ -89,8 +97,8 @@ function reservationInput() {
     };
 }
 
-function firstTouchUpdates() {
-    return (adminUpdate.mock.calls as unknown[][])
+function firstTouchInserts() {
+    return (adminInsert.mock.calls as unknown[][])
         .map((c) => c[0] as Record<string, unknown>)
         .filter((p) => "first_touch_utm_source" in p);
 }
@@ -116,11 +124,12 @@ describe("createReservation — 최초 유입 경로 기록 (#336)", () => {
             fbclid: "IwAR_abc",
             gclid: null,
             landing_path: "/service",
-            first_seen_at: "2026-12-20T01:02:03.000Z",
+            first_seen_at: SEEN_AT,
         });
         expect(res.ok).toBe(true);
-        expect(firstTouchUpdates()).toEqual([
+        expect(firstTouchInserts()).toEqual([
             {
+                reservation_id: "res-1",
                 first_touch_utm_source: "meta",
                 first_touch_utm_medium: "cpc",
                 first_touch_utm_campaign: "winter",
@@ -129,7 +138,7 @@ describe("createReservation — 최초 유입 경로 기록 (#336)", () => {
                 first_touch_fbclid: "IwAR_abc",
                 first_touch_gclid: null,
                 first_touch_landing_path: "/service",
-                first_touch_seen_at: "2026-12-20T01:02:03.000Z",
+                first_touch_seen_at: SEEN_AT,
             },
         ]);
         // 고객 권한 INSERT 행에는 싣지 않는다 (DB 트리거도 무시한다)
@@ -147,7 +156,7 @@ describe("createReservation — 최초 유입 경로 기록 (#336)", () => {
         async (touch) => {
             const res = await createReservation(reservationInput(), touch);
             expect(res.ok).toBe(true);
-            expect(firstTouchUpdates()).toHaveLength(0);
+            expect(firstTouchInserts()).toHaveLength(0);
         },
     );
 
@@ -158,10 +167,10 @@ describe("createReservation — 최초 유입 경로 기록 (#336)", () => {
             gclid: "ok-1",
             landing_path: "https://evil.example",
         });
-        const [update] = firstTouchUpdates();
-        expect(String(update.first_touch_utm_source)).toHaveLength(100);
-        expect(update.first_touch_fbclid).toBeNull();
-        expect(update.first_touch_gclid).toBe("ok-1");
-        expect(update.first_touch_landing_path).toBeNull();
+        const [inserted] = firstTouchInserts();
+        expect(String(inserted.first_touch_utm_source)).toHaveLength(100);
+        expect(inserted.first_touch_fbclid).toBeNull();
+        expect(inserted.first_touch_gclid).toBe("ok-1");
+        expect(inserted.first_touch_landing_path).toBeNull();
     });
 });

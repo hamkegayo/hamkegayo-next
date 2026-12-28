@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
     ATTRIBUTION_WINDOW_MS,
+    CLOCK_SKEW_TOLERANCE_MS,
     captureFirstTouch,
     clearFirstTouch,
     parseFirstTouch,
@@ -116,6 +117,22 @@ describe("sanitizeFirstTouch — 서버·저장소에서 오는 값을 믿지 �
             utm_source: `${"a".repeat(100)}${emoji}`,
         })?.utm_source as string;
         expect(over).toBe("a".repeat(100));
+    });
+    it("최초 방문 시각이 범위 밖이면 통째로 버린다", () => {
+        const at = (offset: number) =>
+            sanitizeFirstTouch(
+                {
+                    utm_source: "meta",
+                    first_seen_at: new Date(
+                        NOW.getTime() + offset,
+                    ).toISOString(),
+                },
+                NOW,
+            );
+        expect(at(CLOCK_SKEW_TOLERANCE_MS)).not.toBeNull();
+        expect(at(CLOCK_SKEW_TOLERANCE_MS + 1)).toBeNull();
+        expect(at(-ATTRIBUTION_WINDOW_MS + 1)).not.toBeNull();
+        expect(at(-ATTRIBUTION_WINDOW_MS)).toBeNull();
     });
     it("문자열이 아닌 값은 버린다", () => {
         expect(

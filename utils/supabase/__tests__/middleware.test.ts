@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adminRedirect } from "../middleware";
+import { adminRedirect, loginRequiredSearch } from "../middleware";
 
 // #287 — 관리자 세션의 미들웨어 이동 규칙.
 describe("2단계 인증 전(aal1) 관리자", () => {
@@ -44,4 +44,31 @@ describe("2단계 인증을 마친(aal2) 관리자", () => {
             });
         },
     );
+});
+
+// #336 — 광고 링크가 로그인 안내로 돌아갈 때 캠페인 파라미터를 남긴다.
+describe("로그인 필요 리다이렉트의 캠페인 파라미터", () => {
+    it("허용 목록만 이어 붙이고 나머지는 버린다", () => {
+        const search = loginRequiredSearch(
+            new URLSearchParams(
+                "utm_source=meta&utm_medium=cpc&utm_campaign=%EA%B2%A8%EC%9A%B8&utm_content=a&utm_term=t&fbclid=f1&gclid=g1&token=secret&blocked=user&utm_id=9",
+            ),
+        );
+        expect(Object.fromEntries(new URLSearchParams(search))).toEqual({
+            blocked: "auth",
+            utm_source: "meta",
+            utm_medium: "cpc",
+            utm_campaign: "겨울",
+            utm_content: "a",
+            utm_term: "t",
+            fbclid: "f1",
+            gclid: "g1",
+        });
+    });
+
+    it("캠페인 파라미터가 없으면 기존과 같다", () => {
+        expect(loginRequiredSearch(new URLSearchParams("page=2"))).toBe(
+            "?blocked=auth",
+        );
+    });
 });

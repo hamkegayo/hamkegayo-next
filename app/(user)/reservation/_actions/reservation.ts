@@ -214,11 +214,7 @@ export async function createReservation(
 
         if (!error && data) {
             await recordRegionCodes(data.id, user.id, regionCodes);
-            await recordFirstTouch(
-                data.id,
-                user.id,
-                sanitizeFirstTouch(firstTouch),
-            );
+            await recordFirstTouch(data.id, sanitizeFirstTouch(firstTouch));
 
             // 처리 방식은 서버가 정한다 (#300). 고객 권한 INSERT 는 DB 가드가 항상 legacy_auto 로 되돌리므로
             // 신규 방식(admin_direct) 전환은 서비스 권한으로 기록한다. 플래그가 꺼져 있으면 기존 그대로다.
@@ -328,19 +324,19 @@ async function recordRegionCodes(
  *
  * 개인정보처리방침 제2조·제8조 ② — 분석·광고용 식별정보는 쿠키 배너에서 동의한 방문자만 처리한다.
  * 동의 여부는 브라우저가 판단해(동의하지 않으면 값을 보내지 않음) 여기서는 받은 값의 형식만 거른다.
- * 고객 권한으로는 DB 트리거가 값을 무시하므로(마이그레이션 124) 서비스 권한으로 기록한다.
+ * 고객·파트너 권한이 없는 별도 테이블(reservation_attributions, 마이그레이션 124)이라 서비스 권한으로 기록한다.
  * 실패해도 예약은 그대로 두고 로그만 남긴다.
  */
 async function recordFirstTouch(
     reservationId: string,
-    customerId: string,
     touch: FirstTouch | null,
 ): Promise<void> {
     if (!touch) return;
     try {
         const { error } = await createAdminClient()
-            .from("reservations")
-            .update({
+            .from("reservation_attributions")
+            .insert({
+                reservation_id: reservationId,
                 first_touch_utm_source: touch.utm_source,
                 first_touch_utm_medium: touch.utm_medium,
                 first_touch_utm_campaign: touch.utm_campaign,
@@ -350,9 +346,7 @@ async function recordFirstTouch(
                 first_touch_gclid: touch.gclid,
                 first_touch_landing_path: touch.landing_path,
                 first_touch_seen_at: touch.first_seen_at,
-            })
-            .eq("id", reservationId)
-            .eq("customer_id", customerId);
+            });
         if (error)
             console.error("[createReservation] 유입 경로 기록 실패:", error);
     } catch (e) {

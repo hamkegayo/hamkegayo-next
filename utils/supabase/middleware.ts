@@ -52,6 +52,28 @@ const INCOMPLETE_ACCOUNT_PAGES = [
     "/refund-policy",
 ];
 
+// 광고 링크의 캠페인 파라미터 — 로그인 안내로 돌려보낼 때도 남긴다(#336 최초 유입 경로).
+// 여기 적은 것만 이어 붙인다. 다른 쿼리(토큰 등)는 버린다.
+const CAMPAIGN_PARAMS = [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_content",
+    "utm_term",
+    "fbclid",
+    "gclid",
+];
+
+/** `?blocked=auth` 뒤에 허용 목록 캠페인 파라미터를 이어 붙인다 */
+export function loginRequiredSearch(params: URLSearchParams): string {
+    const next = new URLSearchParams({ blocked: "auth" });
+    for (const key of CAMPAIGN_PARAMS) {
+        const value = params.get(key);
+        if (value) next.set(key, value);
+    }
+    return `?${next.toString()}`;
+}
+
 function matches(pathname: string, prefixes: string[]): boolean {
     return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
@@ -106,7 +128,7 @@ export async function updateSession(request: NextRequest) {
         // 관리자 영역은 관리자 로그인으로 보낸다. 홈으로 보내면 운영자가 매번 헤맨다.
         // (로그인 화면 자체는 어차피 공개 경로라 이 분기가 더 드러내는 것은 없다)
         if (matches(pathname, ADMIN_PREFIXES)) return redirect(ADMIN_LOGIN);
-        return redirect("/", "?blocked=auth");
+        return redirect("/", loginRequiredSearch(request.nextUrl.searchParams));
     }
 
     if (user) {

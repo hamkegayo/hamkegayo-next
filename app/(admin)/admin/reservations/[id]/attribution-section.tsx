@@ -6,8 +6,8 @@ import { kstDateTime } from "@/lib/format";
  *  예약을 만든 방문자가 쿠키 배너에서 동의했을 때만 값이 있다(개인정보처리방침 제2조·제8조 ②).
  *  동의하지 않았거나 광고·캠페인 링크로 들어오지 않은 예약은 "기록 없음" 이다.
  *
- *  독립 컴포넌트다 — admin_get_direct_reservation 이 돌려주는 예약 행(to_jsonb(r))의
- *  first_touch_* 컬럼만 읽는다. 상세 화면(direct-detail-view)·조회 모듈과 결합하지 않는다.
+ *  독립 컴포넌트다 — admin_get_direct_reservation 이 예약 JSON 에 합쳐 돌려주는
+ *  reservation_attributions 의 first_touch_* 값만 읽는다. 상세 화면(direct-detail-view)·조회 모듈과 결합하지 않는다.
  */
 
 type Row = [label: string, value: string | null];
