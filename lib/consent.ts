@@ -13,6 +13,8 @@ export const CONSENT_STORAGE_KEY = "hamkegayo:analytics-consent";
  */
 export const ATTRIBUTION_STORAGE_KEY = "hamkegayo:first-touch";
 const CONSENT_GATED_STORAGE_KEYS = [ATTRIBUTION_STORAGE_KEY];
+/** 결제 전환 중복 방지 기록(lib/analytics.ts). 결제 건마다 키가 생기므로 접두어로 지운다 */
+export const PURCHASE_TRACKED_PREFIX = "hamkegayo:purchase-tracked:";
 
 /** 저장된 동의값 (미선택이면 null) */
 export function readConsent(): ConsentValue | null {
@@ -32,6 +34,13 @@ export function writeConsent(value: ConsentValue): void {
         if (value !== "granted") {
             for (const key of CONSENT_GATED_STORAGE_KEYS) {
                 localStorage.removeItem(key);
+            }
+            // 뒤에서부터 지워야 인덱스가 밀리지 않는다
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key?.startsWith(PURCHASE_TRACKED_PREFIX)) {
+                    localStorage.removeItem(key);
+                }
             }
         }
     } catch {

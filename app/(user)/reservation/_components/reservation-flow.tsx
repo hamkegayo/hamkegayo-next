@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { useReservationStore } from "../_store/reservation-store";
 import { resumeReservation } from "../_actions/payment";
+import { reportPurchase } from "../_lib/report-purchase";
 import { paymentErrorMessage, resumeStepFor } from "../_lib/flow-branch";
 import { IntroModal } from "./intro-modal";
 import { preferredScrollBehavior } from "./fields";
@@ -38,6 +39,21 @@ export function ReservationFlow() {
     const rid = params.get("rid");
     const payCode = params.get("code");
     const [resuming, setResuming] = useState(() => Boolean(pay && rid));
+
+    /**
+     * 결제 전환 이벤트(#336)는 주소의 `pay` 가 지워진 **뒤에** 보낸다.
+     * Next 는 서버 액션과 이동을 한 큐에서 처리한다. 복원 전에 부르면 화면이 그만큼 늦게 뜨고,
+     * 복원 응답 직후의 `router.replace` 앞뒤에서 부르면 액션이 버려지거나 큐에서 빠질 수 있다.
+     */
+    const paidRid = useRef<string | null>(null);
+    useEffect(() => {
+        if (pay === "done" && rid) {
+            paidRid.current = rid;
+        } else if (!pay && paidRid.current) {
+            void reportPurchase(paidRid.current);
+            paidRid.current = null;
+        }
+    }, [pay, rid]);
 
     useEffect(() => {
         if (!pay || !rid) return;

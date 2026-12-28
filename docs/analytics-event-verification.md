@@ -5,15 +5,16 @@
 
 ## 이벤트 기준표
 
-| 단계                     | 시점                               | GA4                                | Meta Pixel                     |
-| ------------------------ | ---------------------------------- | ---------------------------------- | ------------------------------ |
-| 서비스 소개 조회         | `/service` 진입                    | -                                  | ViewContent                    |
-| 예약 시작                | 인트로 모달 "예약 시작하기" 클릭   | begin_checkout                     | InitiateCheckout               |
-| 플랜 선택                | 플랜 선택                          | -                                  | AddToCart                      |
-| 예약 신청 접수 (결제 전) | 예약 생성 성공 직후                | generate_lead                      | Schedule + Lead                |
-| 문의                     | 전화·카카오톡·이메일 링크 클릭     | contact (`method`, `location`)     | Contact (`method`, `location`) |
-| 예약하기 CTA             | `/reservation` 으로 가는 버튼 클릭 | reservation_cta_click (`location`) | -                              |
-| 회원가입                 | 가입 완료                          | sign_up                            | CompleteRegistration           |
+| 단계                     | 시점                                 | GA4                                | Meta Pixel                     |
+| ------------------------ | ------------------------------------ | ---------------------------------- | ------------------------------ |
+| 서비스 소개 조회         | `/service` 진입                      | -                                  | ViewContent                    |
+| 예약 시작                | 인트로 모달 "예약 시작하기" 클릭     | begin_checkout                     | InitiateCheckout               |
+| 플랜 선택                | 플랜 선택                            | -                                  | AddToCart                      |
+| 예약 신청 접수 (결제 전) | 예약 생성 성공 직후                  | generate_lead                      | Schedule + Lead                |
+| 선결제 승인 완료         | 결제 후 `/reservation?pay=done` 복귀 | purchase                           | Purchase                       |
+| 문의                     | 전화·카카오톡·이메일 링크 클릭       | contact (`method`, `location`)     | Contact (`method`, `location`) |
+| 예약하기 CTA             | `/reservation` 으로 가는 버튼 클릭   | reservation_cta_click (`location`) | -                              |
+| 회원가입                 | 가입 완료                            | sign_up                            | CompleteRegistration           |
 
 - **적용일 기록**: `begin_checkout` 은 예전에 `/reservation` 진입에서 발생했고, 이제 인트로 클릭에서 발생한다.
   광고 보고서에서 전후를 비교할 때 이 적용일 전후로 기준이 바뀐다는 점을 참고한다.
@@ -23,11 +24,26 @@
   `opening_popup`, `service_plans`, `service_faq`, `mypage_empty`, `mypage_coupons`, `mypage_support` 다.
 - 이벤트 파라미터에는 개인정보·예약 상세를 넣지 않는다. 채널, 버튼 위치, 상품 코드(basic/plus), 금액 같은 비식별 값만 쓴다.
 
-## 아직 도입하지 않은 항목 (보류)
+## 결제 완료 이벤트 (GA4 `purchase` / Pixel `Purchase`)
 
-아래는 이 코드에 **없다.** 확인 대상이 아니며, 도입 시 이 문서를 함께 갱신한다.
+- **대상**: 예약 선결제(`payments.type = 'BASE'`, `status = 'PAID'`)만. 서버에서 본인 결제를 확인한 뒤 보낸다.
+- **금액**: `value` 는 쿠폰·포인트 할인 후 실제 카드 결제액(`gross_amount - discount_amount`), `currency` 는 `KRW`.
+- **파라미터**: GA4 는 `transaction_id`(결제 건 ID 의 SHA-256 해시)·`value`·`currency`·`items`, Pixel 은 `value`·`currency`·
+  `content_name`·`content_ids`·`content_type` 이고 `eventID` 는 `transaction_id` 와 같은 해시다.
+  원본 결제 건 ID 는 브라우저·Google·Meta 로 나가지 않는다. 개인정보·예약 상세는 넣지 않는다.
+- **중복 방지**: 도구별로 Local Storage `hamkegayo:purchase-tracked:{gtag|fbq}:{결제 건 ID 해시}` 에 기록한다.
+  동의를 거부·철회하면 이 기록을 지운다.
+- **대기**: 결제창에서 돌아온 직후 스크립트가 늦으면 최대 8초 기다린다. 동의가 없거나 끝내 로드되지 않으면
+  보내지 않고 기록도 남기지 않는다.
 
-- **결제 완료 이벤트** (GA4 `purchase` / Pixel `Purchase`): 보류. 지금은 결제 완료 시점에 보내는 전환 이벤트가 없다.
+### 한계 (보고서를 볼 때 감안)
+
+- 동의 거부·광고 차단, 결제 후 `/reservation` 으로 돌아오기 전 이탈(또는 로그인 세션 만료)로 **일부 누락**될 수 있다.
+  복귀 직후 주소의 `pay=done` 이 지워지므로 그때 못 보낸 건은 다시 보내지 않는다.
+- **취소·환불은 차감하지 않는다.** 광고 보고서의 전환 금액은 실제 매출과 다르다. 매출은 결제 원장을 기준으로 한다.
+- **추가결제(`EXTENSION`, `/pay/result`)는 제외**한다.
+- **적용일 비교 주의**: 이 이벤트가 운영에 배포되기 전 기간에는 `purchase` / `Purchase` 가 없다.
+  전환 수·ROAS 는 적용일 이후 구간끼리 비교한다.
 
 ## 이벤트가 나가는 조건
 
@@ -48,7 +64,10 @@
     - 서비스 소개 페이지 열기 → `ViewContent`
     - 예약 화면에서 "예약 시작하기" → `InitiateCheckout`
     - 헤더·푸터·FAQ 의 전화·카카오톡·이메일 클릭 → `Contact` (이벤트 상세의 커스텀 파라미터에 `method`, `location`)
-4. **Meta Pixel Helper** (Chrome 확장)로도 같은 이벤트가 보이는지 확인한다. 이벤트 ID(`eventID`)가 매번 달라야 한다.
+    - 예약 선결제 완료 → `Purchase` (`value` 가 카드 결제액과 같고 `currency` 가 `KRW`). 운영 도메인에서는 실제
+      청구가 일어나므로 확인 후 환불하거나, 결제 테스트 키를 쓰는 로컬·프리뷰에서 디버그 모드로 확인한다.
+      완료 화면을 새로고침해도 다시 뜨지 않아야 한다.
+4. **Meta Pixel Helper** (Chrome 확장)로도 같은 이벤트가 보이는지 확인한다. 이벤트 ID(`eventID`)는 `Purchase` 만 결제 건 ID 의 SHA-256 해시로 고정이고, 나머지는 매번 달라야 한다.
 5. 광고 차단 확장이 켜져 있으면 Test events 에 안 뜬다. 끄고 확인한다.
 
 ## GA4 DebugView 로 확인
@@ -56,6 +75,7 @@
 1. GA4 → 관리 → DebugView 를 연다. 디버그 모드는 브라우저에 **Google Analytics Debugger** 확장을 켜면 된다.
 2. 운영 도메인에서 동의 후 같은 동작을 한다. `begin_checkout`, `contact`(`method`/`location`),
    `reservation_cta_click`(`location`)를 확인한다.
+   선결제를 마치면 `purchase` 가 1건 들어오고 `transaction_id`·`value`·`currency`·`items` 가 채워져야 한다.
 3. 맞춤 측정기준으로 `method`·`location` 을 등록해야 보고서에서 필터할 수 있다
    (이벤트 범위 맞춤 측정기준, 이름은 그대로 `method` / `location`).
 
@@ -85,6 +105,7 @@
 
 1. 위 절차로 값을 저장하고 예약을 만든 **로그인 상태**의 창에서 푸터의 "쿠키 설정" → **거부**를 누른다.
 2. 페이지가 새로고침되고 Local Storage 의 `hamkegayo:first-touch` 키가 없어야 한다.
+   `hamkegayo:purchase-tracked:` 로 시작하는 결제 전환 기록 키도 모두 없어야 한다.
 3. 관리자 예약 상세의 "최초 유입 경로" 가 "기록 없음" 이어야 한다. 그 회원의 다른 예약도 마찬가지다.
 4. 다른 회원의 예약 값은 그대로여야 한다.
 5. **로그아웃 상태에서 거부하면 브라우저 저장분만 바로 지워진다.** Local Storage 에
