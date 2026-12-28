@@ -1,5 +1,7 @@
 "use server";
 
+import { createHash } from "node:crypto";
+
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { matchingModeOf } from "@/lib/direct-assignment";
@@ -107,6 +109,62 @@ export async function resumeReservation(
         pointBalance: balance ?? 0,
         matchingMode: matchingModeOf(r.matching_mode),
         paidAt: r.paid_at ?? "",
+    };
+}
+
+export type PurchaseSummary = {
+    /** 결제 건 ID 의 SHA-256 해시(hex) — 전환 이벤트의 거래 식별자·중복 방지용 */
+    transactionId: string;
+    /** 실제 카드 결제 금액(원) — 포인트·쿠폰 할인 후 PG 승인 금액 */
+    amount: number;
+    plan: string;
+};
+
+/**
+ * 결제 완료 전환(GA4 purchase / Meta Purchase) 전송에 필요한 값 (#336).
+ *
+ *  **서버가 PAID 로 확정한 선결제(BASE) 행**이 있을 때만 돌려준다 — 쿼리스트링만 믿고 구매 전환을
+ *  보내지 않기 위해서다. 추가결제(EXTENSION)는 집계 대상이 아니다.
+ *  RLS 가 적용된 고객 세션으로만 읽는다. payments 에는 관리자 SELECT 정책도 있어
+ *  예약 소유자를 한 번 더 대조한다.
+ *  결제 건 ID 는 밖(Google·Meta·브라우저 저장소)으로 나가지 않도록 해시해 돌려준다. 같은 결제는 늘 같은 값이다.
+ */
+export async function getPurchaseSummary(
+    reservationId: string,
+): Promise<PurchaseSummary | null> {
+    const supabase = await createClient();
+    const {
+        data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data: payment, error } = await supabase
+        .from("payments")
+        .select(
+            "id, gross_amount, discount_amount, reservations!inner(plan, customer_id)",
+        )
+        .eq("reservation_id", reservationId)
+        .eq("reservations.customer_id", user.id)
+        .eq("type", "BASE")
+        .eq("status", "PAID")
+        .order("paid_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (error) {
+        console.error("[reservation] 결제 요약 조회 실패", error);
+        return null;
+    }
+    if (!payment) return null;
+
+    const reservation = payment.reservations as unknown as {
+        plan: string | null;
+    };
+    return {
+        transactionId: createHash("sha256")
+            .update(`hamkegayo:purchase:${payment.id}`)
+            .digest("hex"),
+        amount: Math.max(0, payment.gross_amount - payment.discount_amount),
+        plan: reservation.plan ?? "basic",
     };
 }
 
