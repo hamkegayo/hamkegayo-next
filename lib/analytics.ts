@@ -14,7 +14,7 @@
  *  - 이벤트 파라미터에는 채널(method)·버튼 위치(location)·상품 코드·금액 같은 비식별 값만 넣는다.
  */
 import { PLAN_INFO, type PlanCode } from "@/lib/reservation";
-import { isConsentGranted } from "@/lib/consent";
+import { isConsentGranted, PURCHASE_TRACKED_PREFIX } from "@/lib/consent";
 
 declare global {
     interface Window {
@@ -193,7 +193,6 @@ export function trackReservationCta(location: ReservationCtaLocation): void {
 
 /* ---------- 결제 완료 (Purchase) ---------- */
 
-const PURCHASE_TRACKED_PREFIX = "hamkegayo:purchase-tracked:";
 /** gtag·fbq 스크립트가 afterInteractive 로 늦게 올라오는 경우를 기다리는 한도 */
 const PURCHASE_READY_TIMEOUT_MS = 8000;
 const PURCHASE_READY_POLL_MS = 250;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
@@ -40,11 +40,23 @@ export function ReservationFlow() {
     const payCode = params.get("code");
     const [resuming, setResuming] = useState(() => Boolean(pay && rid));
 
+    /**
+     * 결제 전환 이벤트(#336)는 주소의 `pay` 가 지워진 **뒤에** 보낸다.
+     * Next 는 서버 액션과 이동을 한 큐에서 처리한다. 복원 전에 부르면 화면이 그만큼 늦게 뜨고,
+     * 복원 응답 직후의 `router.replace` 앞뒤에서 부르면 액션이 버려지거나 큐에서 빠질 수 있다.
+     */
+    const paidRid = useRef<string | null>(null);
+    useEffect(() => {
+        if (pay === "done" && rid) {
+            paidRid.current = rid;
+        } else if (!pay && paidRid.current) {
+            void reportPurchase(paidRid.current);
+            paidRid.current = null;
+        }
+    }, [pay, rid]);
+
     useEffect(() => {
         if (!pay || !rid) return;
-
-        // 결제 승인 복귀 — 화면 복원과 별개로 전환 이벤트를 보낸다 (#336).
-        if (pay === "done") void reportPurchase(rid);
 
         let alive = true;
         (async () => {
