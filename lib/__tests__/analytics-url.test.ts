@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-    hasInternalQuery,
+    hasInternalUrl,
     sanitizePageUrl,
     sanitizePath,
     sanitizeUrl,
@@ -38,12 +38,14 @@ describe("sanitizePageUrl", () => {
     it("지울 것이 없으면 원문 인코딩을 유지한다", () => {
         const path = "/faq?a=%20b&next=%2Freservation";
         expect(sanitizePath(path)).toBe(path);
-        expect(hasInternalQuery(path.slice(path.indexOf("?")))).toBe(false);
+        expect(hasInternalUrl("/faq", path.slice(path.indexOf("?")))).toBe(
+            false,
+        );
     });
 
     it("next 안의 내부 식별자도 뺀다", () => {
         const search = `?next=${encodeURIComponent("/reservation?pay=resume&rid=test-uuid")}&utm_source=meta`;
-        expect(hasInternalQuery(search)).toBe(true);
+        expect(hasInternalUrl("/login", search)).toBe(true);
         expect(sanitizePath(`/login${search}`)).not.toContain("test-uuid");
         expect(sanitizePath(`/login${search}`)).toContain("utm_source=meta");
     });
@@ -53,5 +55,50 @@ describe("sanitizePageUrl", () => {
             `${ORIGIN}/reservation?pay=done`,
         );
         expect(sanitizeUrl("")).toBe("");
+    });
+
+    it("http(s) 가 아닌 referrer 를 깨뜨리지 않는다", () => {
+        expect(sanitizeUrl("android-app://com.google.android.gm/")).toBe(
+            "android-app://com.google.android.gm/",
+        );
+    });
+
+    it.each([
+        ["/pay/secret-token", "/pay/[token]"],
+        ["/mypage/reservations/uuid-1", "/mypage/reservations/[id]"],
+        ["/review/uuid-1", "/review/[id]"],
+        ["/partner/management/uuid-1", "/partner/management/[id]"],
+        ["/partner/reports/uuid-1", "/partner/reports/[id]"],
+        ["/partner/requests/uuid-1", "/partner/requests/[id]"],
+        ["/admin/reservations/uuid-1", "/admin/reservations/[id]"],
+    ])("경로의 식별자를 가린다: %s", (path, masked) => {
+        expect(sanitizePath(`${path}?utm_source=meta`)).toBe(
+            `${masked}?utm_source=meta`,
+        );
+        expect(hasInternalUrl(path, "")).toBe(true);
+    });
+
+    it.each([
+        "/pay/result",
+        "/review",
+        "/review/write",
+        "/review/publication-consent",
+        "/mypage/reservations",
+        "/admin/reservations",
+    ])("정적 경로는 그대로 둔다: %s", (path) => {
+        expect(sanitizePath(path)).toBe(path);
+        expect(hasInternalUrl(path, "")).toBe(false);
+    });
+
+    it("code 는 /pay/result · /auth/callback 에서만 지운다", () => {
+        expect(sanitizePath("/pay/result?status=done&code=R-1")).toBe(
+            "/pay/result?status=done",
+        );
+        expect(sanitizePath("/auth/callback?code=oauth")).toBe(
+            "/auth/callback",
+        );
+        const failed = "/reservation?pay=fail&code=BAD_REQUEST";
+        expect(sanitizePath(failed)).toBe(failed);
+        expect(hasInternalUrl("/reservation", "?pay=fail&code=X")).toBe(false);
     });
 });

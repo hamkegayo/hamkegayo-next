@@ -108,6 +108,23 @@ describe("PageViewTracker", () => {
         expect(pixelViews()).toHaveLength(1);
     });
 
+    it("경로의 결제 토큰은 가려 보내고 Pixel 은 보내지 않는다", () => {
+        visit("/pay/secret-token");
+        initGa("G-TEST");
+        trackPageView("/pay/secret-token");
+
+        expect(pageViews()).toHaveLength(2);
+        expect(JSON.stringify(commands())).not.toContain("secret-token");
+        expect(pageViews()[0][2]).toMatchObject({ page_path: "/pay/[token]" });
+        expect(pixelViews()).toHaveLength(0);
+    });
+
+    it("결제 실패 사유 코드가 있어도 Pixel 은 전송한다", () => {
+        visit("/reservation", "?pay=fail&code=BAD_REQUEST");
+        trackPageView("/reservation?pay=fail&code=BAD_REQUEST");
+        expect(pixelViews()).toHaveLength(1);
+    });
+
     it("trackPageView 는 GA4 · Pixel 을 1회씩 보낸다", () => {
         visit("/faq");
         win.gtag = vi.fn();
@@ -122,6 +139,13 @@ describe("PageViewTracker", () => {
 });
 
 describe("Pixel 스니펫", () => {
+    it("init 전에 자동 수집(autoConfig)을 끈다", () => {
+        const snippet = metaPixelSnippet("1", true);
+        const off = snippet.indexOf("fbq('set','autoConfig',false,'1')");
+        expect(off).toBeGreaterThan(-1);
+        expect(off).toBeLessThan(snippet.indexOf("fbq('init','1')"));
+    });
+
     it("자동 history 전송을 끄고, 미뤄진 로드면 PageView 를 넣지 않는다", () => {
         expect(metaPixelSnippet("1", true)).toContain("disablePushState=true");
         expect(metaPixelSnippet("1", true)).toContain("'PageView'");

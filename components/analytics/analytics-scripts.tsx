@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Script from "next/script";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { useConsent } from "@/hooks/use-consent";
 import { initGa, metaPixelSnippet } from "@/lib/analytics";
-import { hasInternalQuery } from "@/lib/analytics-url";
+import { hasInternalUrl } from "@/lib/analytics-url";
 
 const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
@@ -41,17 +41,20 @@ function GoogleAnalyticsLoader({ gaId }: { gaId: string }) {
 
 /**
  * Meta Pixel 은 수집 URL 을 덮어쓸 수 없어, 주소에 내부 식별자가 있는 동안은 로드하지
- * 않는다 (#349). 결제 복귀(`?pay=&rid=`)는 예약 화면이 쿼리를 지운 뒤 로드된다.
+ * 않는다 (#349). 결제 복귀(`?pay=&rid=`)는 예약 화면이 쿼리를 지운 뒤 로드되고,
+ * 추가결제 링크(`/pay/[token]`)처럼 경로에 식별자가 있는 화면에서는 로드되지 않는다.
  * 주소창은 건드리지 않는다. 한 번 삽입한 스크립트는 다시 실행되지 않는다.
  *
  * ⚠️ 루트 레이아웃에서 PageViewTracker 보다 앞에 있어야 한다. 미뤄진 로드의 PageView 는
  *    같은 라우트 변경에서 뒤이어 실행되는 PageViewTracker 가 보낸다.
  */
 function MetaPixelLoader({ pixelId }: { pixelId: string }) {
+    const pathname = usePathname();
     const search = useSearchParams().toString();
-    const [deferred] = useState(() => hasInternalQuery(search));
+    const internal = hasInternalUrl(pathname, search);
+    const [deferred] = useState(internal);
 
-    if (hasInternalQuery(search)) return null;
+    if (internal) return null;
 
     return (
         <Script id="meta-pixel" strategy="afterInteractive">
