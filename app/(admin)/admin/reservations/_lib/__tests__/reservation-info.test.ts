@@ -123,3 +123,20 @@ describe("buildReservationInfoSections (#335)", () => {
         ).toBe("전달 안 함");
     });
 });
+
+describe("인계 장소 및 상세 정보 (#340)", () => {
+    const place = (row: Record<string, unknown>) =>
+        buildReservationInfoSections(row)
+            .find((s) => s.title === "인계")!
+            .rows.find((r) => r.label === "인계 장소 및 상세 정보")?.value;
+
+    it("인계 섹션에 출발지와 별개로 표시한다", () => {
+        expect(place(RESERVATION_FIXTURE)).toBe("자택 101동 1층 현관");
+    });
+
+    it("기존 예약(null)은 빈 값", () => {
+        expect(place({ ...RESERVATION_FIXTURE, handover_place: null })).toBe(
+            "",
+        );
+    });
+});

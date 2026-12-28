@@ -48,6 +48,7 @@ export async function createReservation(
                 "arriveTime",
                 "reserveTime",
                 "agreePreMatchingHealth",
+                "handoverPlace",
             ].includes(String(i.path[0] ?? "")),
         );
         return {
@@ -180,6 +181,11 @@ export async function createReservation(
         handover_name: v.handoverName?.trim() || null,
         handover_relation: v.handoverRelation?.trim() || null,
         handover_phone: v.handoverPhone?.trim() || null,
+        // 화면에 남아 있던 값이 따라오지 않게 성인 인계일 때만 저장한다 (#340).
+        handover_place:
+            v.endMethod === "ADULT_HANDOVER"
+                ? v.handoverPlace?.trim() || null
+                : null,
         backup_handover_name: v.backupHandoverName?.trim() || null,
         backup_handover_relation: v.backupHandoverRelation?.trim() || null,
         backup_handover_phone: v.backupHandoverPhone?.trim() || null,

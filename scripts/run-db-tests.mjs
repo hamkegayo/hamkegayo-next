@@ -167,6 +167,10 @@ export const SUITES = [
         "관리자·파트너 예약 상세 고객 연락 정보 접근 경계 · 단계 2 열람 기간 (#335)",
         [sql("test-reservation-contact-access.sql")],
     ],
+    [
+        "예약 인계 장소 · 단계 1 미노출 · 단계 2 열람 경계 · 길이 제약 · 3년 파기 (#340)",
+        [sql("test-reservation-handover-place.sql")],
+    ],
     ["정산 계좌 열람 통제 (#51)", [npm("test:payout")]],
     [
         "이메일 인증 연락처 변경 · 목적/대상/일회 소비 (#64)",
