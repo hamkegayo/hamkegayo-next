@@ -212,6 +212,10 @@ export function buildReservationInfoSections(r: Row): InfoSection[] {
             rows: [
                 { label: "인계자", value: handover },
                 phoneRow("인계자 연락처", "인계자 연락처", r.handover_phone),
+                {
+                    label: "인계 장소 및 상세 정보",
+                    value: text(r.handover_place),
+                },
                 { label: "예비 인계자", value: backup },
                 phoneRow(
                     "예비 인계자 연락처",

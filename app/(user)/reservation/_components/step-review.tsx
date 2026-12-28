@@ -323,6 +323,12 @@ export function StepReview() {
                                     }`}
                                 />
                             )}
+                            {data.endMethod === "ADULT_HANDOVER" && (
+                                <Readonly
+                                    label="인계 장소 및 상세 정보"
+                                    value={data.handoverPlace}
+                                />
+                            )}
                             {data.backupHandoverName && (
                                 <Readonly
                                     label="대체 인계자"

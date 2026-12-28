@@ -36,6 +36,8 @@ function kstDatePlus(days: number) {
 
 const db = () => localSupabaseAdmin();
 
+const HANDOVER_PLACE = "자택 101동 1층 현관 앞";
+
 /** E2E_SCREENSHOT_DIR 를 주면 화면 검증 스크린샷을 남긴다 (PR 첨부용) */
 const SHOT_DIR = process.env.E2E_SCREENSHOT_DIR;
 async function shot(page: Page, name: string, fullPage = true) {
@@ -79,7 +81,14 @@ async function newUserPage(browser: Browser) {
 /** 예약 입력 STEP1-4 를 마치고 "예약 신청하고 결제하기" 까지 누른다. 결제 화면(STEP7)이 열린다. */
 async function fillReservationAndSubmit(
     page: Page,
-    opts: { hospital: string; date: string; arrive: string; reserve: string },
+    opts: {
+        hospital: string;
+        date: string;
+        arrive: string;
+        reserve: string;
+        /** 성인 인계로 신청한다 (#340). 기본은 독립 귀가 */
+        adultHandover?: boolean;
+    },
 ) {
     await page.goto("/reservation");
     await page.getByText("위 내용을 확인했습니다.").click();
@@ -133,9 +142,26 @@ async function fillReservationAndSubmit(
         .click();
     await page.locator("#transportTo").selectOption({ label: "택시" });
     await page.locator("#transportHome").selectOption({ label: "택시" });
-    await page
-        .locator("#endMethod")
-        .selectOption({ label: "독립 귀가 — 이용자 혼자 귀가" });
+    if (opts.adultHandover) {
+        await page
+            .locator("#endMethod")
+            .selectOption({ label: "성인 인계 — 지정한 분께 인계 후 종료" });
+        await page.locator("#handoverName").fill("최인계");
+        await page.locator("#handoverRelation").selectOption({ index: 1 });
+        await page.locator("#handoverPhone").fill("010-5555-6666");
+        // 인계 장소는 필수다 — 비우고 넘기면 그 칸으로 돌아온다 (#340)
+        await page.getByRole("button", { name: "다음" }).click();
+        await expect(
+            page.getByText("인계 장소 및 상세 정보를 입력해 주세요."),
+        ).toBeVisible();
+        await expect(page.locator("#handoverPlace")).toBeFocused();
+        await shot(page, "340-reservation-step2.png");
+        await page.locator("#handoverPlace").fill(HANDOVER_PLACE);
+    } else {
+        await page
+            .locator("#endMethod")
+            .selectOption({ label: "독립 귀가 — 이용자 혼자 귀가" });
+    }
     await page.getByRole("button", { name: "다음" }).click();
 
     await page.getByRole("button", { name: "선택" }).first().click();
@@ -202,6 +228,7 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
         await test.step("이용자: 신청 후 파트너 선택 단계 없이 결제", async () => {
             await fillReservationAndSubmit(user, {
                 hospital,
+                adultHandover: true,
                 date: kstDatePlus(9),
                 arrive: "10시 00분",
                 reserve: "10시 30분",
@@ -345,6 +372,7 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
                 admin.getByText("1층 안내데스크").first(),
             ).toBeVisible();
             await expect(admin.getByText("연세로 50").first()).toBeVisible();
+            await expect(admin.getByText(HANDOVER_PLACE)).toBeVisible();
             // 서비스 유형은 코드(basic)가 아니라 라벨
             await expect(
                 admin.getByText("베이직 서비스").first(),
@@ -425,9 +453,22 @@ test.describe("선결제 → 매칭 대기 → 관리자 배정(#300)", () => {
             serviceId = svc?.id ?? "";
             expect(serviceId).not.toBe("");
             await partner.goto(`/partner/management/${serviceId}`);
+            // 예약 정보 4개 섹션 (#340)
+            for (const name of [
+                "이용자 및 예약자 정보",
+                "일정 및 장소",
+                "인계 정보",
+                "요청 및 주의사항",
+            ]) {
+                await expect(
+                    partner.getByRole("heading", { name }),
+                ).toBeVisible();
+            }
+            await expect(partner.getByText(HANDOVER_PLACE)).toBeVisible();
+            await expect(partner.getByText("예상 종료 시간")).toBeVisible();
             await expect(
-                partner.getByRole("heading", { name: "이용자·예약자 연락처" }),
-            ).toBeVisible();
+                partner.locator('a[href="tel:01055556666"]'),
+            ).toHaveText("010-5555-6666");
             await expect(partner.getByText("김보호").first()).toBeVisible();
             await expect(
                 partner.getByText("1층 안내데스크").first(),

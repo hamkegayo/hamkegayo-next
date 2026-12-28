@@ -66,6 +66,30 @@ export type PartnerServiceView = {
      * 내려오므로 수행기록 제출 완료 또는 종료 후 24시간이 지나면 행 자체가 보이지 않는다(제9조 ④).
      */
     contact: ContactInfo;
+    /**
+     * 상세 화면 전용 예약 정보 (#340 — 처리방침 제5조 ② [단계 2]). 목록·홈은 조회하지 않고 null 이다
+     * (제13조, 최소 처리).
+     */
+    detail: ReservationDetail | null;
+};
+
+export type ReservationDetail = {
+    patientGender: string | null;
+    mobilityStatus: string | null;
+    cognitiveStatus: string | null;
+    /** 예약자와 이용자의 관계 */
+    relation: string | null;
+    hospitalName: string | null;
+    purpose: string | null;
+    /** 서비스 시작 예정 시간 "HH:mm" */
+    arriveTime: string | null;
+    /** 병원 진료 예약 시간 "HH:mm" */
+    reserveTime: string | null;
+    /** 예상 이용 시간 표기 */
+    duration: string | null;
+    /** 서비스 시작 예정 시간 + 예상 이용 시간 "HH:mm" */
+    expectedEndTime: string | null;
+    handoverPlace: string | null;
 };
 
 export type ContactInfo = {
@@ -156,6 +180,15 @@ type ServiceRow = {
         guardian_name: string | null;
         guardian_phone: string | null;
         depart_address: string | null;
+        // 상세 조회(DETAIL_SELECT)에서만 내려온다.
+        patient_gender?: string | null;
+        mobility_status?: string | null;
+        cognitive_status?: string | null;
+        relation?: string | null;
+        hospital_name?: string | null;
+        purpose?: string | null;
+        duration_minutes?: number | null;
+        handover_place?: string | null;
     } | null;
 };
 
@@ -196,8 +229,54 @@ const SELECT =
     // 연락 정보 (#335) — 확정 후 단계 2 항목(성명·연락처·출발지 상세주소). 결제정보는 넣지 않는다(제5조 ⑤).
     "patient_phone, guardian_name, guardian_phone, depart_address)";
 
+/** 상세 화면 전용 (#340). 목록·홈 조회에는 넣지 않는다(처리방침 제13조). */
+const DETAIL_SELECT = SELECT.replace(
+    /\)$/,
+    ", patient_gender, mobility_status, cognitive_status, relation, hospital_name, purpose, " +
+        "duration_minutes, handover_place)",
+);
+
 /**
- * @param withContact 상세 화면만 true. 목록·홈은 연락 정보를 화면에 쓰지 않으므로 비워 둔다 —
+ * 예상 종료 시간 "HH:mm"(KST) = 서비스 시작 예정 시간 + 예상 이용 시간 (#340).
+ * 값이 비어 있거나 해석할 수 없으면 null — 화면은 생략한다.
+ */
+export function expectedEndTime(
+    useDate: string | null | undefined,
+    arriveTime: string | null | undefined,
+    durationMinutes: number | null | undefined,
+): string | null {
+    if (!useDate || !arriveTime || !durationMinutes) return null;
+    const start = toEpochMs(useDate, arriveTime);
+    return start === null ? null : kstTime(start + durationMinutes * 60_000);
+}
+
+function toDetail(
+    res: NonNullable<ServiceRow["reservations"]>,
+): ReservationDetail {
+    const text = (v: string | null | undefined) => v?.trim() || null;
+    return {
+        patientGender: text(res.patient_gender),
+        mobilityStatus: text(res.mobility_status),
+        cognitiveStatus: text(res.cognitive_status),
+        relation: text(res.relation),
+        hospitalName: text(res.hospital_name),
+        purpose: text(res.purpose),
+        arriveTime: res.arrive_time ? toHhmm(res.arrive_time) : null,
+        reserveTime: res.reserve_time ? toHhmm(res.reserve_time) : null,
+        duration:
+            text(res.duration) ??
+            (res.duration_minutes ? formatMinutes(res.duration_minutes) : null),
+        expectedEndTime: expectedEndTime(
+            res.use_date,
+            res.arrive_time,
+            res.duration_minutes,
+        ),
+        handoverPlace: text(res.handover_place),
+    };
+}
+
+/**
+ * @param withContact 상세 화면만 true. 목록·홈은 연락·상세 정보를 화면에 쓰지 않으므로 비워 둔다 —
  *   필요 없는 개인정보를 클라이언트로 내리지 않는다(처리방침 제13조, 최소 처리).
  */
 function toView(r: ServiceRow, withContact = false): PartnerServiceView {
@@ -302,6 +381,7 @@ function toView(r: ServiceRow, withContact = false): PartnerServiceView {
             guardianPhone: (withContact && res?.guardian_phone?.trim()) || null,
             departAddress: (withContact && res?.depart_address?.trim()) || null,
         },
+        detail: withContact && res ? toDetail(res) : null,
     };
 }
 
@@ -448,7 +528,7 @@ export async function getPartnerService(
 
         const { data, error } = await supabase
             .from("services")
-            .select(SELECT)
+            .select(DETAIL_SELECT)
             .eq("id", serviceId)
             .eq("partner_id", user.id)
             .maybeSingle<ServiceRow>();

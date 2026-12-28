@@ -61,6 +61,8 @@ export type ReservationData = {
     handoverName: string;
     handoverRelation: string;
     handoverPhone: string;
+    /** 인계 장소 및 상세 정보 (#340) */
+    handoverPlace: string;
     backupHandoverName: string;
     backupHandoverRelation: string;
     backupHandoverPhone: string;
@@ -135,6 +137,7 @@ const initialData: ReservationData = {
     handoverName: "",
     handoverRelation: "",
     handoverPhone: "",
+    handoverPlace: "",
     backupHandoverName: "",
     backupHandoverRelation: "",
     backupHandoverPhone: "",

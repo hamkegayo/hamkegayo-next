@@ -139,6 +139,11 @@ export const step2Schema = z.object({
     handoverName: z.string().optional(),
     handoverRelation: z.string().optional(),
     handoverPhone: z.string().optional(),
+    // 인계 장소 및 상세 정보 (#340). 출발지 주소와 별개다. DB 체크 제약과 같은 300자 상한.
+    handoverPlace: z
+        .string()
+        .max(300, "인계 장소 및 상세 정보는 300자 이내로 입력해 주세요.")
+        .optional(),
     backupHandoverName: z.string().optional(),
     backupHandoverRelation: z.string().optional(),
     backupHandoverPhone: z.string().optional(),
@@ -159,6 +164,7 @@ function requireHandover(
         handoverName?: string;
         handoverRelation?: string;
         handoverPhone?: string;
+        handoverPlace?: string;
     },
     ctx: z.RefinementCtx,
 ) {
@@ -168,6 +174,7 @@ function requireHandover(
         ["handoverName", "인계자 성함을 입력해 주세요."],
         ["handoverRelation", "인계자와의 관계를 선택해 주세요."],
         ["handoverPhone", "인계자 연락처를 입력해 주세요."],
+        ["handoverPlace", "인계 장소 및 상세 정보를 입력해 주세요."],
     ];
 
     for (const [name, message] of fields) {
