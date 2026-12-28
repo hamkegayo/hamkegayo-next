@@ -36,11 +36,11 @@ begin
   insert into public.reservations(id, code, customer_id, plan, patient_name, patient_birth, patient_gender, patient_phone,
     guardian_name, guardian_phone, relation, treatment, purpose, use_date, arrive_time, reserve_time, duration,
     duration_minutes, depart_address, hospital_address, matching_mode, prepaid_amount, fee_rate,
-    handover_name, handover_relation, handover_phone, backup_handover_name, backup_handover_relation, backup_handover_phone)
+    end_method, handover_name, handover_relation, handover_phone, backup_handover_name, backup_handover_relation, backup_handover_phone)
   values (v_id, 'T340-'||p_n, p_customer, 'basic', 'Pat'||p_n, '1950-05-05', 'female', '0107777'||lpad(p_n::text,4,'0'),
     'Guard'||p_n, '0108888'||lpad(p_n::text,4,'0'), '자녀', 'Test', 'Test', v_kst::date, to_char(v_kst, 'HH24:MI'), to_char(v_kst, 'HH24:MI'), '2시간',
     120, 'Depart-detail-'||p_n, 'Hospital-'||p_n, p_mode, 40000, 0.2,
-    'Hand'||p_n, '배우자', '0109999'||lpad(p_n::text,4,'0'), 'Back'||p_n, '친척', '0105555'||lpad(p_n::text,4,'0'));
+    'ADULT_HANDOVER', 'Hand'||p_n, '배우자', '0109999'||lpad(p_n::text,4,'0'), 'Back'||p_n, '친척', '0105555'||lpad(p_n::text,4,'0'));
   return v_id;
 end $$;
 create function pg_temp.pay(p_n int, p_res uuid) returns uuid language plpgsql as $$
@@ -96,7 +96,7 @@ update public.services set status = 'COMPLETED', started_at = now() - interval '
 insert into public.reports(service_id, partner_id, status, submitted_at)
   select id, partner_id, 'SUBMITTED', now() from public.services where reservation_id = '00000340-0001-4000-8000-000000000005';
 
-update public.reservations set end_method = 'ADULT_HANDOVER', handover_place = 'Place-detail-' || right(code, 1) where code like 'T340-%';
+update public.reservations set handover_place = 'Place-detail-' || right(code, 1) where code like 'T340-%';
 
 -- =============================================================
 -- 1. 길이·공백 제약
@@ -170,7 +170,9 @@ select set_config('request.jwt.claims', '', true);
 update public.reservations set personal_data_purged_at = now() where id = '00000340-0001-4000-8000-000000000004';
 select pg_temp.assert((select handover_place from public.reservations where id = '00000340-0001-4000-8000-000000000004') is null, 'purge clears handover_place');
 -- run_retention_purge 처럼 end_method 를 함께 비워도 제약에 걸리지 않는다
-update public.reservations set end_method = null, personal_data_purged_at = now() where id = '00000340-0001-4000-8000-000000000005';
+update public.reservations set end_method = null, handover_name = null, handover_relation = null, handover_phone = null,
+    backup_handover_name = null, backup_handover_relation = null, backup_handover_phone = null, personal_data_purged_at = now()
+  where id = '00000340-0001-4000-8000-000000000005';
 select pg_temp.assert((select handover_place from public.reservations where id = '00000340-0001-4000-8000-000000000005') is null, 'purge that also clears end_method succeeds');
 select pg_temp.assert((select handover_place from public.reservations where id = '00000340-0001-4000-8000-000000000001') = 'Place-detail-1', 'unpurged reservation keeps handover_place');
 

@@ -37,11 +37,11 @@ begin
   insert into public.reservations(id, code, customer_id, plan, patient_name, patient_birth, patient_gender, patient_phone,
     guardian_name, guardian_phone, relation, treatment, purpose, use_date, arrive_time, reserve_time, duration,
     duration_minutes, depart_address, hospital_address, matching_mode, prepaid_amount, fee_rate,
-    handover_name, handover_relation, handover_phone, backup_handover_name, backup_handover_relation, backup_handover_phone)
+    end_method, handover_name, handover_relation, handover_phone, backup_handover_name, backup_handover_relation, backup_handover_phone)
   values (v_id, 'T335-'||p_n, p_customer, 'basic', 'Pat'||p_n, '1950-05-05', 'female', '0107777'||lpad(p_n::text,4,'0'),
     'Guard'||p_n, '0108888'||lpad(p_n::text,4,'0'), '자녀', 'Test', 'Test', v_kst::date, to_char(v_kst, 'HH24:MI'), to_char(v_kst, 'HH24:MI'), '2시간',
     120, 'Depart-detail-'||p_n, 'Hospital-'||p_n, p_mode, 40000, 0.2,
-    'Hand'||p_n, '배우자', '0109999'||lpad(p_n::text,4,'0'), 'Back'||p_n, '친척', '0105555'||lpad(p_n::text,4,'0'));
+    'ADULT_HANDOVER', 'Hand'||p_n, '배우자', '0109999'||lpad(p_n::text,4,'0'), 'Back'||p_n, '친척', '0105555'||lpad(p_n::text,4,'0'));
   return v_id;
 end $$;
 create function pg_temp.pay(p_n int, p_res uuid) returns uuid language plpgsql as $$
