@@ -180,7 +180,8 @@ export async function createReservation(
         transport_home: v.transportHome,
         end_method: v.endMethod,
         // 인계 정보는 성인 인계일 때만 저장한다 (#340, #342). 폼은 입력칸을 숨길 뿐
-        // 값을 지우지 않는다. 인계자는 제3자 개인정보라(처리방침 제5조 ②) 서버에서 버린다.
+        // 값을 지우지 않는다. 이용자 본인이 아닌 제3자의 개인정보이고 독립 귀가에는
+        // 필요 없으므로 서버에서 버린다.
         // 빈 문자열 대신 null 로 넣어 "등록되지 않음" 과 "빈 값" 이 구분되게 한다.
         handover_name: handover(v.handoverName),
         handover_relation: handover(v.handoverRelation),
