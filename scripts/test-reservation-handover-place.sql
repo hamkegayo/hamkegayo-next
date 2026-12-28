@@ -96,13 +96,40 @@ update public.services set status = 'COMPLETED', started_at = now() - interval '
 insert into public.reports(service_id, partner_id, status, submitted_at)
   select id, partner_id, 'SUBMITTED', now() from public.services where reservation_id = '00000340-0001-4000-8000-000000000005';
 
-update public.reservations set handover_place = 'Place-detail-' || right(code, 1) where code like 'T340-%';
+update public.reservations set end_method = 'ADULT_HANDOVER', handover_place = 'Place-detail-' || right(code, 1) where code like 'T340-%';
 
 -- =============================================================
 -- 1. 길이·공백 제약
 -- =============================================================
 select pg_temp.denied($q$update public.reservations set handover_place = '   ' where id = '00000340-0001-4000-8000-000000000001'$q$, 'blank handover_place rejected');
 select pg_temp.denied($q$update public.reservations set handover_place = repeat('a', 301) where id = '00000340-0001-4000-8000-000000000001'$q$, 'handover_place over 300 chars rejected');
+
+-- 성인 인계가 아니면 INSERT 부터 거절한다 (check_violation 23514)
+create function pg_temp.ins(p_code text, p_end text) returns void language sql as $$
+  insert into public.reservations(code, customer_id, plan, patient_name, patient_birth, patient_gender, patient_phone,
+    guardian_name, guardian_phone, relation, treatment, purpose, use_date, arrive_time, reserve_time, duration,
+    duration_minutes, depart_address, hospital_address, prepaid_amount, fee_rate, end_method, handover_place)
+  values (p_code, '00000340-0000-4000-8000-000000000002', 'basic', 'Pat', '1950-05-05', 'female', '01077770000',
+    'Guard', '01088880000', '자녀', 'Test', 'Test', current_date + 5, '10:00', '10:00', '2시간',
+    120, 'Depart', 'Hospital', 40000, 0.2, p_end, 'Place-insert');
+$$;
+select pg_temp.ins('T340-ADULT', 'ADULT_HANDOVER');
+do $$
+declare v_end text; v_constraint text;
+begin
+  foreach v_end in array array['INDEPENDENT', null] loop
+    begin
+      perform pg_temp.ins('T340-REJECT', v_end);
+      raise exception 'FAIL: handover_place accepted for end_method %', coalesce(v_end, 'null');
+    exception when check_violation then   -- 23514
+      get stacked diagnostics v_constraint = constraint_name;
+      if v_constraint <> 'reservations_handover_place_check' then
+        raise exception 'FAIL: unexpected constraint %', v_constraint;
+      end if;
+      raise notice 'PASS: handover_place rejected for end_method %', coalesce(v_end, 'null');
+    end;
+  end loop;
+end $$;
 
 -- =============================================================
 -- 2. 관리자 상세 RPC 가 새 컬럼을 반환한다
@@ -142,6 +169,9 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 update public.reservations set personal_data_purged_at = now() where id = '00000340-0001-4000-8000-000000000004';
 select pg_temp.assert((select handover_place from public.reservations where id = '00000340-0001-4000-8000-000000000004') is null, 'purge clears handover_place');
+-- run_retention_purge 처럼 end_method 를 함께 비워도 제약에 걸리지 않는다
+update public.reservations set end_method = null, personal_data_purged_at = now() where id = '00000340-0001-4000-8000-000000000005';
+select pg_temp.assert((select handover_place from public.reservations where id = '00000340-0001-4000-8000-000000000005') is null, 'purge that also clears end_method succeeds');
 select pg_temp.assert((select handover_place from public.reservations where id = '00000340-0001-4000-8000-000000000001') = 'Place-detail-1', 'unpurged reservation keeps handover_place');
 
 rollback;

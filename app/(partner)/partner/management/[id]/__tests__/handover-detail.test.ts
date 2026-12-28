@@ -199,6 +199,22 @@ describe("예약 정보 섹션", () => {
         expect(await labels("인계 정보")).toEqual(["종료 방식"]);
     });
 
+    it("독립 귀가에 인계자·대체 인계자 값이 남아 있어도 숨긴다", async () => {
+        rows[0] = row({ end_method: "INDEPENDENT" });
+        const handover = (await sections()).find(
+            (s) => s.title === "인계 정보",
+        )!;
+        expect(handover.rows.map((r) => r.label)).toEqual(["종료 방식"]);
+        expect(handover.note).toBeUndefined();
+    });
+
+    it("종료 방식이 없는 기존 예약은 남은 인계자 값을 보여준다", async () => {
+        rows[0] = row({ end_method: null });
+        expect(await labels("인계 정보")).toEqual(
+            expect.arrayContaining(["인계자 성함", "대체 인계자 성함"]),
+        );
+    });
+
     it("기존 성인 인계 예약(장소 없음)은 '정보 없음'", async () => {
         rows[0] = row({ handover_place: null });
         const place = (await sections())

@@ -47,7 +47,11 @@ function handoverRows(prefix: string, person: HandoverPerson | null) {
 export function buildInfoSections(service: PartnerServiceView): InfoSection[] {
     const { contact, conditions: cond, detail } = service;
     const adultHandover = cond.endMethod === "ADULT_HANDOVER";
-    const showHandover = adultHandover || cond.handover !== null;
+    // 독립 귀가는 인계 절차가 없다. 남아 있는 인계자 값은 보여주지 않는다.
+    // 종료 방식이 없는 기존 예약은 값이 있으면 보여준다.
+    const independent = cond.endMethod === "INDEPENDENT";
+    const showHandover =
+        adultHandover || (!independent && cond.handover !== null);
 
     return [
         {
@@ -131,7 +135,7 @@ export function buildInfoSections(service: PartnerServiceView): InfoSection[] {
                         MISSING,
                 },
                 ...(showHandover ? handoverRows("인계자", cond.handover) : []),
-                ...(adultHandover || detail?.handoverPlace
+                ...(adultHandover || (!independent && detail?.handoverPlace)
                     ? [
                           {
                               label: "인계 장소 및 상세 정보",
@@ -139,7 +143,7 @@ export function buildInfoSections(service: PartnerServiceView): InfoSection[] {
                           },
                       ]
                     : []),
-                ...(cond.backupHandover
+                ...(!independent && cond.backupHandover
                     ? handoverRows("대체 인계자", cond.backupHandover)
                     : []),
             ],
