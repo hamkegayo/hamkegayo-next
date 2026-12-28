@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { CAMPAIGN_PARAM_KEYS } from "@/lib/attribution";
+
 // 로그인 필요 라우트 (역할별). 실제 페이지는 이후 마일스톤에서 추가되며,
 // 여기에 프리픽스만 등록하면 미들웨어가 자동으로 가드한다.
 const USER_PREFIXES = ["/mypage"];
@@ -53,21 +55,10 @@ const INCOMPLETE_ACCOUNT_PAGES = [
 ];
 
 // 광고 링크의 캠페인 파라미터 — 로그인 안내로 돌려보낼 때도 남긴다(#336 최초 유입 경로).
-// 여기 적은 것만 이어 붙인다. 다른 쿼리(토큰 등)는 버린다.
-const CAMPAIGN_PARAMS = [
-    "utm_source",
-    "utm_medium",
-    "utm_campaign",
-    "utm_content",
-    "utm_term",
-    "fbclid",
-    "gclid",
-];
-
-/** `?blocked=auth` 뒤에 허용 목록 캠페인 파라미터를 이어 붙인다 */
+// 허용 목록(CAMPAIGN_PARAM_KEYS)만 `?blocked=auth` 뒤에 이어 붙이고 다른 쿼리(토큰 등)는 버린다.
 export function loginRequiredSearch(params: URLSearchParams): string {
     const next = new URLSearchParams({ blocked: "auth" });
-    for (const key of CAMPAIGN_PARAMS) {
+    for (const key of CAMPAIGN_PARAM_KEYS) {
         const value = params.get(key);
         if (value) next.set(key, value);
     }

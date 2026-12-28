@@ -16,22 +16,33 @@ import { createClient } from "@/utils/supabase/client";
 /** 동의 철회 뒤의 새로고침을 붙잡아 두는 최대 시간 */
 export const WITHDRAW_TIMEOUT_MS = 3000;
 
-/** 삭제 미완료 표시. 값은 삭제를 요청한 회원 id, 모르면(비로그인) ANONYMOUS */
+/**
+ * 삭제 미완료 표시. 요청마다의 회원 id(모르면 ANONYMOUS) 목록(JSON 배열) —
+ * 공용 브라우저에서 뒤의 거부가 앞 회원의 미완료 요청을 덮어쓰지 않는다.
+ */
 export const PENDING_CLEAR_KEY = "hamkegayo:first-touch-clear-pending";
 const ANONYMOUS = "anonymous";
 
-function readPending(): string | null {
+function readPending(): string[] {
     try {
-        return localStorage.getItem(PENDING_CLEAR_KEY);
+        const parsed: unknown = JSON.parse(
+            localStorage.getItem(PENDING_CLEAR_KEY) ?? "[]",
+        );
+        return Array.isArray(parsed)
+            ? parsed.filter((v): v is string => typeof v === "string")
+            : [];
     } catch {
-        return null;
+        return [];
     }
 }
 
-function writePending(value: string | null): void {
+/** 저장 직전에 다시 읽어 고친다 — 요청을 기다리는 동안 늘어난 항목을 잃지 않는다 */
+function updatePending(remove: string[], add?: string): void {
+    const next = new Set(readPending().filter((v) => !remove.includes(v)));
+    if (add) next.add(add);
     try {
-        if (value === null) localStorage.removeItem(PENDING_CLEAR_KEY);
-        else localStorage.setItem(PENDING_CLEAR_KEY, value);
+        if (next.size === 0) localStorage.removeItem(PENDING_CLEAR_KEY);
+        else localStorage.setItem(PENDING_CLEAR_KEY, JSON.stringify([...next]));
     } catch {
         // localStorage 접근 불가 시 재시도 없이 이번 요청만 한다
     }
@@ -45,11 +56,15 @@ async function clearReservationAttribution(): Promise<boolean> {
         } = await supabase.auth.getSession();
         if (!session) return true; // 지금은 할 수 없다 — 표시를 남긴 채 조용히 넘어간다
 
+        const userId = session.user.id;
         const pending = readPending();
-        // 다른 회원의 미완료 요청은 그 회원이 다시 로그인할 때까지 둔다
-        if (pending && pending !== ANONYMOUS && pending !== session.user.id)
+        if (pending.includes(ANONYMOUS)) {
+            // 누구의 요청인지 모르는 항목은 처음 로그인한 회원의 것으로 처리한다
+            updatePending([ANONYMOUS], userId);
+        } else if (pending.length > 0 && !pending.includes(userId)) {
+            // 다른 회원의 미완료 요청은 그 회원이 다시 로그인할 때까지 둔다
             return true;
-        if (pending) writePending(session.user.id);
+        }
 
         const { error } = await supabase.rpc(
             "clear_my_reservation_attribution",
@@ -58,7 +73,7 @@ async function clearReservationAttribution(): Promise<boolean> {
             console.error("[attribution] 예약 유입 경로 삭제 실패", error);
             return false;
         }
-        writePending(null);
+        updatePending([userId]);
         return true;
     } catch (e) {
         console.error("[attribution] 예약 유입 경로 삭제 실패", e);
@@ -88,12 +103,12 @@ async function clearWithNotice(): Promise<void> {
 export async function clearAttributionOnWithdrawal(): Promise<void> {
     clearFirstTouch();
     // 요청 전에 남긴다 — 요청 중에 창을 닫거나 새로고침해도 다시 시도한다
-    writePending(ANONYMOUS);
+    updatePending([], ANONYMOUS);
     await clearWithNotice();
 }
 
 /** 지우지 못한 요청이 남아 있으면 다시 시도한다 (페이지 로드·이동 시) */
 export async function retryPendingAttributionClear(): Promise<void> {
-    if (!readPending()) return;
+    if (readPending().length === 0) return;
     await clearWithNotice();
 }

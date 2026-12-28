@@ -53,6 +53,8 @@ const UTM_KEYS = [
     "utm_term",
 ] as const;
 const CLICK_ID_KEYS = ["fbclid", "gclid"] as const;
+/** 캠페인 파라미터 전체 — 미들웨어의 로그인 안내 리다이렉트도 이 목록만 남긴다 */
+export const CAMPAIGN_PARAM_KEYS = [...UTM_KEYS, ...CLICK_ID_KEYS] as const;
 
 /** fbclid · gclid 는 URL-safe 문자만 쓴다. 그 밖의 값은 버린다 */
 const CLICK_ID_PATTERN = /^[A-Za-z0-9_.~-]+$/;

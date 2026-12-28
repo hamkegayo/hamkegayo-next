@@ -141,7 +141,7 @@ describe("createReservation — 최초 유입 경로 기록 (#336)", () => {
                 first_touch_seen_at: SEEN_AT,
             },
         ]);
-        // 고객 권한 INSERT 행에는 싣지 않는다 (DB 트리거도 무시한다)
+        // 예약 행에는 싣지 않는다 — 별도 테이블(reservation_attributions)에만 서비스 권한으로 기록한다
         const row = (mockInsert.mock.calls as unknown[][])[0][0] as Record<
             string,
             unknown

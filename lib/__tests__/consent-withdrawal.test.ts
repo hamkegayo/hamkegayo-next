@@ -106,6 +106,7 @@ describe("삭제 미완료 표시와 재시도", () => {
         mockGetSession.mockResolvedValue({
             data: { session: { user: { id } } },
         });
+    const pendingList = () => JSON.parse(store.get(PENDING_CLEAR_KEY) ?? "[]");
     const signedOut = () =>
         mockGetSession.mockResolvedValue({ data: { session: null } });
 
@@ -134,7 +135,7 @@ describe("삭제 미완료 표시와 재시도", () => {
         mockRpc.mockResolvedValueOnce({ error: { message: "boom" } });
         await useConsent().reject();
         expect(mockToast).toHaveBeenCalledOnce();
-        expect(store.get(PENDING_CLEAR_KEY)).toBe("user-1");
+        expect(pendingList()).toEqual(["user-1"]);
 
         await retryPendingAttributionClear();
         expect(store.has(PENDING_CLEAR_KEY)).toBe(false);
@@ -151,11 +152,34 @@ describe("삭제 미완료 표시와 재시도", () => {
     });
 
     it("다른 회원이 로그인해도 남의 미완료 요청을 소비하지 않는다", async () => {
-        store.set(PENDING_CLEAR_KEY, "user-1");
+        store.set(PENDING_CLEAR_KEY, '["user-1"]');
         signedIn("user-2");
         await retryPendingAttributionClear();
         expect(mockRpc).not.toHaveBeenCalled();
-        expect(store.get(PENDING_CLEAR_KEY)).toBe("user-1");
+        expect(pendingList()).toEqual(["user-1"]);
+    });
+
+    it("뒤의 거부가 앞 회원의 미완료 요청을 덮어쓰지 않는다", async () => {
+        store.set(PENDING_CLEAR_KEY, '["user-1"]');
+        signedOut();
+        await useConsent().reject();
+        expect(pendingList()).toEqual(["user-1", "anonymous"]);
+
+        signedIn("user-2");
+        await retryPendingAttributionClear();
+        expect(mockRpc).toHaveBeenCalledOnce();
+        expect(pendingList()).toEqual(["user-1"]);
+
+        signedIn("user-1");
+        await retryPendingAttributionClear();
+        expect(store.has(PENDING_CLEAR_KEY)).toBe(false);
+    });
+
+    it("로그인한 다른 회원의 거부가 성공해도 앞 회원의 요청은 남는다", async () => {
+        store.set(PENDING_CLEAR_KEY, '["user-1"]');
+        signedIn("user-2");
+        await useConsent().reject();
+        expect(pendingList()).toEqual(["user-1"]);
     });
 
     it("표시가 없으면 아무 요청도 하지 않는다", async () => {
