@@ -13,12 +13,18 @@
  *  - 기존 GA4 호출은 유지하고, 같은 지점에 Meta Pixel 호출을 나란히 둔다.
  *  - 이벤트 파라미터에는 채널(method)·버튼 위치(location)·상품 코드·금액 같은 비식별 값만 넣는다.
  */
+import {
+    hasInternalUrl,
+    sanitizePageUrl,
+    sanitizeUrl,
+} from "@/lib/analytics-url";
 import { PLAN_INFO, type PlanCode } from "@/lib/reservation";
 import { isConsentGranted, PURCHASE_TRACKED_PREFIX } from "@/lib/consent";
 
 declare global {
     interface Window {
         gtag?: (...args: unknown[]) => void;
+        dataLayer?: unknown[];
         fbq?: (...args: unknown[]) => void;
     }
 }
@@ -61,19 +67,76 @@ function pixel(name: string, params?: PixelParams, id?: string): void {
         console.log("[pixel]", name, params ?? {}, options);
     }
     if (!canTrack() || typeof window.fbq !== "function") return;
+    // Pixel 은 현재 주소를 그대로 수집하고 덮어쓸 방법이 없다. 내부 식별자가 있으면 보내지 않는다 (#349).
+    const { pathname = "", search = "" } = window.location ?? {};
+    if (hasInternalUrl(pathname, search)) return;
     window.fbq("track", name, params ?? {}, options);
 }
 
 /* ---------- 공통: 페이지뷰 ---------- */
 
-/** 라우트 변경 시 수동 page_view (경로 외 식별정보 없음) */
+/**
+ * gtag 준비 + 최초 page_view (#349). gtag.js 를 불러오기 전에 호출한다.
+ *
+ *  자동 page_view 는 주소창 URL 을 그대로 보내므로 끄고(`send_page_view: false`) 직접 보낸다.
+ *  `set` 한 page_location · page_referrer 는 이후의 모든 GA4 이벤트에도 적용된다.
+ */
+export function initGa(gaId: string): void {
+    if (typeof window.gtag === "function") return;
+    const dataLayer = (window.dataLayer ??= []);
+    window.gtag = function gtag() {
+        // gtag.js 는 배열이 아니라 arguments 객체만 명령으로 처리한다.
+        // eslint-disable-next-line prefer-rest-params
+        dataLayer.push(arguments);
+    };
+    window.gtag("js", new Date());
+    const referrer = sanitizeUrl(document.referrer, window.location.host);
+    if (referrer) window.gtag("set", { page_referrer: referrer });
+    const { pathname, search } = window.location;
+    const page = sanitizePageUrl(window.location.origin, pathname + search);
+    window.gtag("set", { page_location: page.page_location });
+    window.gtag("config", gaId, { send_page_view: false });
+    sendGaPageView(page);
+}
+
+function sendGaPageView(page: ReturnType<typeof sanitizePageUrl>): void {
+    if (!canTrack() || typeof window.gtag !== "function") return;
+    window.gtag("event", "page_view", {
+        ...page,
+        page_title: document.title,
+    });
+}
+
+/**
+ * Meta Pixel 로더 스니펫.
+ *  - `autoConfig` 끔 — 버튼 클릭 등의 자동 수집은 pixel() 의 주소 검사를 거치지 않는다.
+ *  - `disablePushState` — 라우트 변경은 trackPageView 가 보낸다. Pixel 의 자동 전송은
+ *    주소를 거르지 못하고 수동 전송과 겹친다.
+ *  - `allowDuplicatePageViews` — 없으면 fbevents.js 가 두 번째부터의 수동 PageView 를 버린다.
+ *  - `pageView` — 내부 식별자가 있는 주소로 진입해 로드를 미뤘다면 false.
+ *    주소가 정리되는 라우트 변경에서 trackPageView 가 보낸다.
+ */
+export function metaPixelSnippet(pixelId: string, pageView: boolean): string {
+    return `!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window,document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq.disablePushState=true;
+fbq.allowDuplicatePageViews=true;
+fbq('set','autoConfig',false,'${pixelId}');
+fbq('init','${pixelId}');${pageView ? "fbq('track','PageView');" : ""}`;
+}
+
+/** 라우트 변경 시 수동 page_view. 내부 식별자는 지우거나 가리고 보낸다 */
 export function trackPageView(path: string): void {
     if (canTrack() && typeof window.gtag === "function") {
-        window.gtag("event", "page_view", {
-            page_path: path,
-            page_location: window.location.href,
-            page_title: document.title,
-        });
+        const page = sanitizePageUrl(window.location.origin, path);
+        window.gtag("set", { page_location: page.page_location });
+        sendGaPageView(page);
     }
     pixel("PageView");
 }

@@ -53,6 +53,16 @@
    로컬·프리뷰에서만 `.env.local` 에 `NEXT_PUBLIC_ANALYTICS_DEBUG=true` 를 넣어 검증하고, 확인 후 되돌린다.
 2. **쿠키 배너에서 "동의"**: 거부하거나 선택하지 않으면 GA4·Pixel 스크립트도, 이벤트도, 유입 경로 저장도 없다.
 3. `NEXT_PUBLIC_GA_MEASUREMENT_ID` · `NEXT_PUBLIC_META_PIXEL_ID` 환경 변수가 설정돼 있다.
+4. **Meta Pixel 만 해당**: 주소에 내부 식별자가 없다. `rid` 같은 쿼리나 `/pay/[token]` ·
+   `/mypage/reservations/[id]` 같은 경로, `/pay/result?code=` 에서는 Pixel 을 로드·전송하지 않는다(정상 동작).
+   GA4 는 식별자를 지우거나 가린 주소로 전송한다. 기준은 `lib/analytics-url.ts` 에 있다.
+
+## 내부 식별자 제거 확인
+
+1. 동의한 창에서 `/faq?utm_source=meta&rid=test` 를 연다.
+2. 개발자 도구 → Network 에서 GA4 `collect` 요청의 `dl` 에 `rid` 가 없고 `utm_source` 는 남아 있는지 확인한다.
+3. 같은 화면에서 Meta 로 가는 `tr` 요청이 없어야 한다. `/faq?utm_source=meta` 를 열면 `PageView` 가 1회 나간다.
+4. 그 창에서 메뉴로 다른 페이지(`/service` 등)로 이동하면 `PageView` 가 1회 더 나간다.
 
 ## Meta 이벤트 관리자 Test events 로 확인
 
