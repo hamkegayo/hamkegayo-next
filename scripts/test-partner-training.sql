@@ -78,7 +78,7 @@ select pg_temp.assert(exists(select 1 from public.reservation_applications
 select pg_temp.as_admin();
 set local role authenticated;
 select pg_temp.denied($q$select public.admin_record_partner_training('00000255-0000-4000-8000-000000000002','OTHER',current_date,'CERT-1')$q$, 'unknown course rejected');
-select pg_temp.denied($q$select public.admin_record_partner_training('00000255-0000-4000-8000-000000000002','BASIC',current_date + 1,'CERT-1')$q$, 'future date rejected');
+select pg_temp.denied($q$select public.admin_record_partner_training('00000255-0000-4000-8000-000000000002','BASIC',(now() at time zone 'Asia/Seoul')::date + 1,'CERT-1')$q$, 'future date rejected');
 select pg_temp.denied($q$select public.admin_record_partner_training('00000255-0000-4000-8000-000000000002','BASIC',current_date,'')$q$, 'evidence required');
 select public.admin_record_partner_training('00000255-0000-4000-8000-000000000002','BASIC',current_date,'CERT-1');
 select public.admin_record_partner_training('00000255-0000-4000-8000-000000000002','EMERGENCY',current_date,'CERT-2');
