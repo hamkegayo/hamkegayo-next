@@ -113,6 +113,10 @@ export const SUITES = [
         [sql("test-reservation-region-codes.sql")],
     ],
     [
+        "예약 최초 유입 경로(UTM) · 고객 쓰기 차단 · 1년 파기 · 동의 철회 삭제 (#336)",
+        [sql("test-reservation-first-touch.sql")],
+    ],
+    [
         "수락 대기 요청 매칭 · 지역/이동수단 판정 · 주소 비노출 (#226)",
         [sql("test-partner-request-matches.sql")],
     ],
@@ -166,6 +170,10 @@ export const SUITES = [
     [
         "관리자·파트너 예약 상세 고객 연락 정보 접근 경계 · 단계 2 열람 기간 (#335)",
         [sql("test-reservation-contact-access.sql")],
+    ],
+    [
+        "예약 인계 장소 · 단계 1 미노출 · 단계 2 열람 경계 · 길이 제약 · 3년 파기 (#340)",
+        [sql("test-reservation-handover-place.sql")],
     ],
     ["정산 계좌 열람 통제 (#51)", [npm("test:payout")]],
     [

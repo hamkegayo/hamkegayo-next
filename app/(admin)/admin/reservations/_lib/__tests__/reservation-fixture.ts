@@ -36,6 +36,7 @@ export const RESERVATION_FIXTURE = {
     handover_name: "최인계",
     handover_relation: "배우자",
     handover_phone: "01055556666",
+    handover_place: "자택 101동 1층 현관",
     backup_handover_name: "정예비",
     backup_handover_relation: "친척",
     backup_handover_phone: "0212345678",

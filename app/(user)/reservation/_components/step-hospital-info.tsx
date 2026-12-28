@@ -52,6 +52,7 @@ const STEP2_FIELD_ORDER = [
     "handoverName",
     "handoverRelation",
     "handoverPhone",
+    "handoverPlace",
 ] as const;
 import { AddressSearchModal } from "./address-search-modal";
 import { addressSearchEnabled } from "../_actions/address";
@@ -101,6 +102,7 @@ export function StepHospitalInfo() {
             handoverName: data.handoverName,
             handoverRelation: data.handoverRelation,
             handoverPhone: data.handoverPhone,
+            handoverPlace: data.handoverPlace,
             backupHandoverName: data.backupHandoverName,
             backupHandoverRelation: data.backupHandoverRelation,
             backupHandoverPhone: data.backupHandoverPhone,
@@ -765,6 +767,34 @@ export function StepHospitalInfo() {
                                     />
                                     <FieldError id="handoverPhone-error">
                                         {errors.handoverPhone?.message}
+                                    </FieldError>
+                                </div>
+
+                                <div className="md:col-span-2">
+                                    <FieldLabel
+                                        htmlFor="handoverPlace"
+                                        required
+                                    >
+                                        인계 장소 및 상세 정보
+                                    </FieldLabel>
+                                    <Input
+                                        id="handoverPlace"
+                                        maxLength={300}
+                                        placeholder="자택 101동 1층 현관 앞"
+                                        aria-invalid={!!errors.handoverPlace}
+                                        aria-describedby={
+                                            errors.handoverPlace
+                                                ? "handoverPlace-error"
+                                                : undefined
+                                        }
+                                        {...register("handoverPlace", {
+                                            onChange: () =>
+                                                errors.handoverPlace &&
+                                                clearErrors("handoverPlace"),
+                                        })}
+                                    />
+                                    <FieldError id="handoverPlace-error">
+                                        {errors.handoverPlace?.message}
                                     </FieldError>
                                 </div>
                             </div>

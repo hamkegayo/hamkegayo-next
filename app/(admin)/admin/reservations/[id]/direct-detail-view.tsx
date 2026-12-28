@@ -18,6 +18,7 @@ import type {
     DirectDetail,
     PartnerCandidate,
 } from "../_lib/direct-reservations.server";
+import { AttributionSection } from "./attribution-section";
 import {
     AssignForm,
     DirectActionFeedbackProvider,
@@ -177,6 +178,8 @@ export function DirectDetailView({
                         />
                     </Section>
                 ))}
+
+                <AttributionSection reservation={r} />
 
                 <Section title="결제·접수">
                     <Rows

@@ -154,6 +154,7 @@ async function seedReservation(customerId, code, extra = {}) {
             handover_name: "인계자실명",
             handover_relation: "자녀",
             handover_phone: "01099990000",
+            handover_place: "인계장소상세",
             backup_handover_name: "대체인계자실명",
             backup_handover_relation: "배우자",
             backup_handover_phone: "01088887777",

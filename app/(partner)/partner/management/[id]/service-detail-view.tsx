@@ -16,18 +16,15 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-    END_METHOD_LABEL,
     HANDOVER_FAIL_WAIT_MIN,
     NOTIFY_TARGET_LABEL,
     NO_SHOW_WAIT_MIN,
     REPORT_CHANNEL,
     TRANSPORT_LABEL,
-    type EndMethodCode,
     type NotifyTargetCode,
     type TransportCode,
 } from "@/lib/handover";
 
-import { CustomerPhoneLink } from "@/components/contact/customer-phone-link";
 import { cn } from "@/lib/utils";
 import type {
     PartnerServiceView,
@@ -53,6 +50,7 @@ import { EndServiceModal } from "../../../_components/end-service-modal";
 import { ServiceAttachments } from "../../../_components/service-attachments";
 import type { ReportAttachmentView } from "../../../_lib/reports.server";
 import { RequestInfoModal } from "./request-info-modal";
+import { MISSING, buildInfoSections } from "./info-sections";
 import { ServiceFeedbackModal } from "../../../_components/service-feedback-modal";
 import {
     ServiceNoticeModal,
@@ -448,59 +446,41 @@ export function ServiceDetailView({
             </div>
 
             {/*
-             * 연락 정보 — 처리방침 제5조 ② [단계 2] 가 확정 후 파트너에게 제공하는 성명·연락처·출발지 상세주소 (#335).
-             * 직접 배정 예약은 파트너가 고객에게 확정 안내 문자를 보내야 하므로 보낼 번호가 여기에 있어야 한다.
-             * 수행기록 제출 완료 또는 종료 후 24시간이 지나면 이 상세가 열리지 않는다(제9조 ④).
-             * 수행 목적 외 이용·복사·저장·제3자 제공 금지(제9조 ③). 결제정보는 제공하지 않는다(제5조 ⑤).
+             * 예약 정보 4개 섹션 (#340) — 처리방침 제5조 ② [단계 2] 가 확정 후 파트너에게 제공하는 항목.
+             * 직접 배정 예약은 파트너가 고객에게 확정 안내 문자를 보내야 하므로 번호가 여기에 있어야 한다(#335).
+             * 인계자는 제3자 개인정보라 확정 후에만 내려온다(제5조 ②③).
+             * 수행 목적 외 이용·복사·저장·제3자 제공 금지(제9조 ③).
              */}
-            <div className="border-border bg-background mt-5 rounded-2xl border p-6 md:p-7">
-                <h2 className="text-foreground text-lg font-bold">
-                    이용자·예약자 연락처
-                </h2>
-                <p className="text-muted-foreground mt-1 text-sm">
-                    서비스 수행에 필요한 연락에만 사용해 주세요. 수행기록 제출
-                    또는 종료 24시간 후에는 볼 수 없어요.
-                </p>
-                <div className="divide-border mt-3 divide-y">
-                    <PlanRow
-                        label="이용자"
-                        value={`${item.customerName} (${item.customerAge})`}
-                    />
-                    <PlanRow
-                        label="이용자 연락처"
-                        value={
-                            <CustomerPhoneLink
-                                phone={service.contact.patientPhone}
-                                label="이용자 연락처"
-                                fallback={MISSING}
-                            />
-                        }
-                    />
-                    <PlanRow
-                        label="예약자(보호자)"
-                        value={service.contact.guardianName ?? MISSING}
-                    />
-                    <PlanRow
-                        label="예약자 연락처"
-                        value={
-                            <CustomerPhoneLink
-                                phone={service.contact.guardianPhone}
-                                label="예약자 연락처"
-                                fallback={MISSING}
-                            />
-                        }
-                    />
-                    <PlanRow
-                        label="출발지 상세주소"
-                        value={service.contact.departAddress ?? MISSING}
-                    />
-                </div>
+            <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
+                {buildInfoSections(service).map((section) => (
+                    <div
+                        key={section.title}
+                        className="border-border bg-background min-w-0 rounded-2xl border p-6 md:p-7"
+                    >
+                        <h2 className="text-foreground text-lg font-bold">
+                            {section.title}
+                        </h2>
+                        {section.note && (
+                            <p className="text-muted-foreground mt-1 text-sm">
+                                {section.note}
+                            </p>
+                        )}
+                        <div className="divide-border mt-3 divide-y">
+                            {section.rows.map((row) => (
+                                <PlanRow
+                                    key={row.label}
+                                    label={row.label}
+                                    value={row.value}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                ))}
             </div>
 
             {/*
              * 수행 조건 — 매뉴얼 1장이 업무 시작 조건으로 정한 항목 (#77).
-             * 인계자 성명·연락처는 제3자 개인정보라 **확정 후에만** 내려온다
-             * (처리방침 제5조 ②③). 수락 검토 화면에는 나오지 않는다.
+             * 종료 방식과 인계자는 위 "인계 정보" 섹션에 있다 (#340).
              */}
             <div className="border-border bg-background mt-5 rounded-2xl border p-6 md:p-7">
                 <h2 className="text-foreground text-lg font-bold">수행 조건</h2>
@@ -534,16 +514,6 @@ export function ServiceDetailView({
                         <PlanRow
                             label="귀가수단"
                             value={transportLabel(cond.transportHome)}
-                        />
-                        <PlanRow
-                            label="종료 방식"
-                            value={
-                                cond.endMethod
-                                    ? (END_METHOD_LABEL[
-                                          cond.endMethod as EndMethodCode
-                                      ] ?? MISSING)
-                                    : MISSING
-                            }
                         />
                     </div>
                     <div className="divide-border divide-y">
@@ -584,46 +554,6 @@ export function ServiceDetailView({
                         <PlanRow label="결과보고 경로" value={REPORT_CHANNEL} />
                     </div>
                 </div>
-
-                {cond.handover && (
-                    <div className="border-border mt-5 border-t pt-5">
-                        <p className="text-foreground text-sm font-bold">
-                            인계자
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-sm">
-                            현장에서 성함·관계·연락처를 대조한 뒤 인계합니다
-                            (매뉴얼 12단계).
-                        </p>
-                        <div className="divide-border mt-3 divide-y">
-                            <PlanRow
-                                label="성함"
-                                value={`${cond.handover.name}${
-                                    cond.handover.relation
-                                        ? ` (${cond.handover.relation})`
-                                        : ""
-                                }`}
-                            />
-                            <PlanRow
-                                label="연락처"
-                                value={cond.handover.phone ?? MISSING}
-                            />
-                            {cond.backupHandover && (
-                                <PlanRow
-                                    label="대체 인계자"
-                                    value={`${cond.backupHandover.name}${
-                                        cond.backupHandover.relation
-                                            ? ` (${cond.backupHandover.relation})`
-                                            : ""
-                                    }${
-                                        cond.backupHandover.phone
-                                            ? ` · ${cond.backupHandover.phone}`
-                                            : ""
-                                    }`}
-                                />
-                            )}
-                        </div>
-                    </div>
-                )}
 
                 {/*
                  * 대기 기준은 예약별 값이 아니다 — 미도착은 약관 제15조 ③④ 가,
@@ -1352,9 +1282,6 @@ function SummaryRow({
         </div>
     );
 }
-
-/** 값이 없을 때의 표시. 매뉴얼상 "확인되지 않음" 은 운영센터 확인 신호다. */
-const MISSING = "정보 없음";
 
 function transportLabel(code: string | null): string {
     if (!code) return MISSING;
