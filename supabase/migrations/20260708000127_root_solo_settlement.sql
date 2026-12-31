@@ -226,3 +226,42 @@ begin
   end if;
   perform public.admin_record_transfer_result_before_approver_guard(p_batch_id,p_status,p_reference,p_reason);
 end $$;
+
+-- ---------- 배치 목록: 최초 파일 발급자·발급 시각 ----------
+-- 대체 재다운로드 전에 누가 언제 파일을 받았는지 확인할 수 있게 한다.
+-- 반환 컬럼이 바뀌면 create or replace 를 쓸 수 없어 지우고 다시 만든다(실행 권한도 다시 건다).
+drop function if exists public.admin_list_transfer_batches(integer);
+create function public.admin_list_transfer_batches(
+  p_limit integer default 100
+)
+returns table (
+  id uuid,
+  code text,
+  status public.transfer_batch_status,
+  reason text,
+  settlement_count integer,
+  partner_count integer,
+  total_net integer,
+  created_by_name text,
+  created_at timestamptz,
+  issued_by_name text,
+  issued_at timestamptz
+)
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.can_manage_settlements() then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public.log_access('TRANSFER_BATCH_LIST', 'transfer_batches', null, null, null);
+  return query
+  select b.id, b.code, b.status, b.reason, b.settlement_count,
+         b.partner_count, b.total_net, p.name, b.created_at, i.name, b.issued_at
+    from public.transfer_batches b
+    join public.profiles p on p.id = b.created_by
+    left join public.profiles i on i.id = b.issued_by
+   order by b.created_at desc
+   limit least(greatest(coalesce(p_limit, 100), 1), 500);
+end;
+$$;
+revoke all on function public.admin_list_transfer_batches(integer) from public, anon;
+grant execute on function public.admin_list_transfer_batches(integer) to authenticated;

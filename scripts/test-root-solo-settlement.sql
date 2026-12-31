@@ -98,8 +98,14 @@ select pg_temp.assert((select reason = '루트 단독 지급 확인' from public
 select pg_temp.batch(2, 3, 3);
 select pg_temp.as_admin(2);
 set local role authenticated;
+select pg_temp.assert((select issued_by_name is null and issued_at is null
+  from public.admin_list_transfer_batches(500) where id = pg_temp.bid(2)), 'list has no issuer before issue');
 select count(*) from public.admin_issue_transfer_file(pg_temp.bid(2), '직원 최초 발급');
+select pg_temp.assert((select issued_by_name = 'Solo 2' and issued_at is not null
+  from public.admin_list_transfer_batches(500) where id = pg_temp.bid(2)), 'list shows first issuer');
 reset role;
+-- 한 트랜잭션에서는 now() 가 같으므로, 재다운로드가 시각을 덮어쓰는지 보려고 과거로 옮긴다.
+update public.transfer_batches set issued_at = now() - interval '1 day' where id = pg_temp.bid(2);
 -- 루트의 대체 재다운로드
 select pg_temp.as_admin(1);
 set local role authenticated;
@@ -109,6 +115,10 @@ reset role;
 select pg_temp.assert(pg_temp.logged('TRANSFER_FILE_DOWNLOAD', 2, 2, '직원 최초 발급'), 'staff issue has no tag');
 select pg_temp.assert(pg_temp.logged('TRANSFER_FILE_DOWNLOAD', 2, 1, '[루트 대체 재다운로드] 담당자 부재로 대체 다운로드'), 'substitute download is marked');
 select pg_temp.assert((select issued_by = pg_temp.uid(2) from public.transfer_batches where id = pg_temp.bid(2)), 'original issuer is kept');
+set local role authenticated;
+select pg_temp.assert((select issued_by_name = 'Solo 2' and issued_at = now() - interval '1 day'
+  from public.admin_list_transfer_batches(500) where id = pg_temp.bid(2)), 'list keeps first issuer and time after substitute download');
+reset role;
 select pg_temp.as_admin(2);
 set local role authenticated;
 select pg_temp.assert((select count(*) from public.admin_issue_transfer_file(pg_temp.bid(2), '직원 본인 재다운로드')) = 1, 'original issuer can re-download after root');
@@ -182,6 +192,8 @@ reset role;
 select pg_temp.assert(not has_function_privilege('authenticated', 'public.admin_issue_transfer_file_before_approver_guard(uuid,text)', 'execute')
   and not has_function_privilege('authenticated', 'public.admin_record_transfer_result_before_approver_guard(uuid,text,text,text)', 'execute')
   and not has_function_privilege('anon', 'public.admin_issue_transfer_file(uuid,text)', 'execute')
-  and not has_function_privilege('anon', 'public.admin_record_transfer_result(uuid,text,text,text)', 'execute'), 'function grants unchanged');
+  and not has_function_privilege('anon', 'public.admin_record_transfer_result(uuid,text,text,text)', 'execute')
+  and not has_function_privilege('anon', 'public.admin_list_transfer_batches(integer)', 'execute')
+  and has_function_privilege('authenticated', 'public.admin_list_transfer_batches(integer)', 'execute'), 'function grants unchanged');
 
 rollback;

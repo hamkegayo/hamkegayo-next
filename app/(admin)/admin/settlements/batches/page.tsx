@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { kstDateTime } from "@/lib/format";
 import { getTransferBatches } from "./_lib/batches.server";
 import { TransferFileButton } from "./transfer-file-button";
 import { TransferResultForm } from "./transfer-result-form";
@@ -116,6 +117,15 @@ export default async function TransferBatchesPage({
                                                 이미 발급된 배치입니다. 은행에서
                                                 기존 이체 여부를 먼저 확인한 뒤
                                                 다시 받으세요.
+                                                <span className="block">
+                                                    최초 파일 발급:{" "}
+                                                    {selected.issuedByName ??
+                                                        "-"}{" "}
+                                                    ·{" "}
+                                                    {kstDateTime(
+                                                        selected.issuedAt,
+                                                    ) ?? "-"}
+                                                </span>
                                             </strong>
                                         )}
                                     </p>
