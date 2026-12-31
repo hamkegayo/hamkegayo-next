@@ -116,8 +116,9 @@ export function AdminAccountList({
         <section className="border-border bg-background rounded-2xl border p-6 md:p-8">
             <h2 className="text-lg font-bold">관리자 계정</h2>
             <p className="text-description-foreground mt-1 text-sm">
-                정지·말소·재발급은 대상의 로그인 세션을 즉시 끊습니다. 본인
-                계정과 마지막 루트 관리자는 변경할 수 없습니다.
+                정지·말소·재발급은 대상의 로그인 세션을 즉시 끊습니다. 말소한
+                계정은 잠겨 다시 로그인할 수 없습니다. 본인 계정과 마지막 루트
+                관리자는 변경할 수 없습니다.
             </p>
 
             {issued && (

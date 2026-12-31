@@ -1364,6 +1364,18 @@ async function main() {
         .single();
     check("말소 후 role 이 USER 로 복귀", revoked.role === "USER");
 
+    const revokedSignIn = await createClient(url, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+    }).auth.signInWithPassword({
+        email: DEDICATED_EMAIL,
+        password: "dedicated50!",
+    });
+    check(
+        "말소된 계정은 비밀번호 로그인 불가",
+        /banned/i.test(revokedSignIn.error?.message ?? ""),
+        revokedSignIn.error?.message ?? "로그인이 통과했다",
+    );
+
     const selfRevoke = await adminClient.rpc("admin_revoke_role", {
         p_target: adminId,
         p_reason: "TEST-353 자기 말소",

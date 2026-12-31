@@ -111,6 +111,18 @@ select pg_temp.assert((select count(*) from public.admin_list_role_grants(200)
 reset role;
 select pg_temp.assert(not exists(select 1 from auth.sessions where user_id='00000353-0000-4000-8000-000000000003'), 'revoke ends sessions');
 select pg_temp.assert((select role = 'USER' and status = 'SUSPENDED' from public.profiles where id='00000353-0000-4000-8000-000000000003'), 'revoked root becomes suspended user');
+select pg_temp.assert((select banned_until > now() + interval '99 years' from auth.users where id='00000353-0000-4000-8000-000000000003'), 'revoked account is banned from sign-in');
+
+-- 말소된 계정은 role 이 USER 여도 직원이 상태를 바꾸지 못한다.
+select pg_temp.as_admin('00000353-0000-4000-8000-000000000002');
+set local role authenticated;
+select pg_temp.fails($q$select public.admin_set_account_status('00000353-0000-4000-8000-000000000003','ACTIVE','직원의 말소 계정 복구 시도')$q$, '42501', 'staff cannot reactivate revoked admin');
+reset role;
+select pg_temp.assert((select status = 'SUSPENDED' from public.profiles where id='00000353-0000-4000-8000-000000000003'), 'revoked account stays suspended');
+select pg_temp.as_admin('00000353-0000-4000-8000-000000000001');
+set local role authenticated;
+select public.admin_set_account_status('00000353-0000-4000-8000-000000000003','SUSPENDED','루트의 말소 계정 상태 확인');
+reset role;
 
 -- 말소 전에 받은 토큰으로는 아무것도 읽지 못한다.
 select pg_temp.as_admin('00000353-0000-4000-8000-000000000003');

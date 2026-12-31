@@ -275,6 +275,9 @@ begin
     raise exception 'not_an_admin' using errcode = 'P0002';
   end if;
   delete from public.admin_accounts where profile_id = p_target;
+  -- status 만으로는 비밀번호 로그인이 막히지 않는다. GoTrue 차단을 걸어 어느 화면에서도
+  -- 로그인할 수 없게 한다(100년 — 영구 옵션이 없어 쓰는 상한. 탈퇴 잠금과 같다).
+  update auth.users set banned_until = now() + interval '100 years' where id = p_target;
   -- 기존 로그인 세션(리프레시 토큰 포함)을 말소와 같은 트랜잭션에서 끊는다.
   delete from auth.sessions where user_id = p_target;
 
@@ -285,7 +288,7 @@ end;
 $$;
 
 -- ---------- 6. 계정 상태 변경 ----------
--- 관리자 대상은 루트만. 이용자·파트너 대상은 기존처럼 활성 관리자면 된다.
+-- 관리자이거나 관리자였던 계정은 루트만. 이용자·파트너 대상은 기존처럼 활성 관리자면 된다.
 create or replace function public.admin_set_account_status(
   p_target uuid, p_status public.account_status, p_reason text default null
 )
@@ -299,7 +302,13 @@ begin
   v_is_admin := exists (
       select 1 from public.profiles
        where id = p_target and role = 'ADMIN'::public.user_role)
-    or exists (select 1 from public.admin_accounts where profile_id = p_target);
+    or exists (select 1 from public.admin_accounts where profile_id = p_target)
+    -- 말소된 계정은 role 이 USER 라 이력으로 판정한다. 직원이 되살리지 못하게 한다.
+    or exists (
+      select 1 from public.admin_role_grants
+       where target_id = p_target
+         and action in ('GRANT'::public.admin_grant_action,
+                        'REVOKE'::public.admin_grant_action));
   if v_is_admin and not public.can_manage_admins() then
     raise exception 'forbidden' using errcode = '42501';
   end if;
