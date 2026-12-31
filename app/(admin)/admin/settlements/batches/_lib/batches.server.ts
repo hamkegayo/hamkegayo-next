@@ -10,6 +10,8 @@ export type TransferBatch = {
     totalNet: number;
     createdByName: string;
     createdAt: string;
+    issuedByName: string | null;
+    issuedAt: string | null;
 };
 
 export type TransferBatchItem = {
@@ -45,6 +47,8 @@ export async function getTransferBatches(selectedId: string | null) {
         totalNet: row.total_net as number,
         createdByName: row.created_by_name as string,
         createdAt: row.created_at as string,
+        issuedByName: (row.issued_by_name as string | null) ?? null,
+        issuedAt: (row.issued_at as string | null) ?? null,
     }));
     const batchId = selectedId ?? batches[0]?.id ?? null;
     if (!batchId)

@@ -54,12 +54,21 @@ export async function POST(request: NextRequest) {
         const secondAdmin =
             error.message.includes("second_admin_required") ||
             error.message.includes("issuer_mismatch");
+        if (error.message.includes("invalid_reason")) {
+            return NextResponse.json(
+                {
+                    message:
+                        "발급 사유는 5~500자이며 '[루트'로 시작할 수 없습니다.",
+                },
+                { status: 400 },
+            );
+        }
         return NextResponse.json(
             {
                 message: independentApprover
-                    ? "승인 이력이 확인된 정산만 반출할 수 있으며, 승인한 관리자와 다른 관리자가 발급해야 합니다."
+                    ? "승인 이력이 확인된 정산만 반출할 수 있습니다. 운영 담당자는 자신이 승인한 정산의 파일을 발급할 수 없습니다."
                     : secondAdmin
-                      ? "배치 생성자와 다른 관리자가 발급해야 합니다. 재다운로드는 최초 발급자만 가능합니다."
+                      ? "운영 담당자는 자신이 생성한 배치를 발급할 수 없고, 재다운로드는 최초 발급자만 가능합니다. 필요하면 전체 관리자에게 요청해 주세요."
                       : "이체 파일을 발급하지 못했습니다.",
             },
             { status: independentApprover || secondAdmin ? 403 : 409 },

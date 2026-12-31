@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +11,7 @@ export function TransferFileButton({
     batchId: string;
     disabled: boolean;
 }) {
+    const router = useRouter();
     const [pending, setPending] = useState(false);
 
     const download = async () => {
@@ -48,6 +50,8 @@ export function TransferFileButton({
             anchor.click();
             URL.revokeObjectURL(url);
             toast.success("이체 파일을 발급했습니다.");
+            // 배치 상태를 다시 읽어 재다운로드 안내를 바로 보여준다.
+            router.refresh();
         } finally {
             setPending(false);
         }
