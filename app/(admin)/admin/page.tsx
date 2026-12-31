@@ -24,6 +24,9 @@ const ACTION_LABEL: Record<string, string> = {
     RESERVATION_READ: "예약 상세 열람",
     ADMIN_GRANT: "관리자 권한 부여",
     ADMIN_REVOKE: "관리자 권한 말소",
+    ADMIN_PASSWORD_REISSUE: "관리자 임시 비밀번호 재발급",
+    ADMIN_ACCOUNT_LIST: "관리자 계정 목록 조회",
+    ADMIN_ROLE_HISTORY_LIST: "관리자 권한 이력 조회",
     ACCOUNT_STATUS: "계정 상태 변경",
     QUALIFICATION_REVIEW: "자격 심사",
     QUALIFICATION_FILE_READ: "자격 증빙 열람",
@@ -107,6 +110,11 @@ export default async function AdminHome() {
             <h1 className="text-foreground text-2xl font-extrabold md:text-3xl">
                 관리자
             </h1>
+            {overview.isRoot !== null && (
+                <p className="bg-muted mt-3 inline-block rounded-md px-2.5 py-1 text-sm font-bold">
+                    {overview.isRoot ? "루트 관리자" : "운영 관리자"}
+                </p>
+            )}
             <p className="text-muted-foreground mt-2 text-sm">
                 {overview.name} 님으로 로그인했습니다. 2단계 인증 완료
                 상태입니다.
@@ -219,7 +227,9 @@ export default async function AdminHome() {
                 href="/admin/accounts"
                 className="text-brand mt-6 mr-5 inline-block font-semibold underline"
             >
-                파트너 계정 발급
+                {overview.isRoot
+                    ? "관리자·파트너 계정 관리"
+                    : "파트너 계정 발급"}
             </Link>
             <Link
                 href="/admin/qualifications"

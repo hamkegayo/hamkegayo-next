@@ -68,8 +68,8 @@ export function IncidentCancelButton({
                 <p className="mt-3 text-sm">주문: {orderId ?? "없음"}</p>
                 <p className="text-muted-foreground mt-3 text-sm">
                     확정에 실패한 거래만 처리합니다. 정상 결제·부분 환불·서비스
-                    연결 건은 차단합니다. 전체/정산 담당자와 MFA가 필요합니다.
-                    결과가 불확정하면 재시도하지 말고 PG에서 확인해 주세요.
+                    연결 건은 차단합니다. 관리자 권한과 MFA가 필요합니다. 결과가
+                    불확정하면 재시도하지 말고 PG에서 확인해 주세요.
                 </p>
                 <label className="mt-4 block text-sm">
                     취소 사유 (5~500자)

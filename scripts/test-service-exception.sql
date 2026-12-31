@@ -33,7 +33,7 @@ insert into public.services(reservation_id,partner_id,status,started_at,ended_at
 select id,'00000185-0000-4000-8000-000000000001','ENDED',now()-interval '1 hour',now(),'EMERGENCY' from public.reservations where code like 'TEST-EXCEPTION-PAGE-%';
 insert into auth.users(id,email) values('00000185-0000-4000-8000-000000000005','exception-admin@example.invalid');
 insert into public.profiles(id,name,role) values('00000185-0000-4000-8000-000000000005','Exception Admin','ADMIN');
-insert into public.admin_accounts(profile_id,duty) values('00000185-0000-4000-8000-000000000005','정산');
+insert into public.admin_accounts(profile_id,duty) values('00000185-0000-4000-8000-000000000005','운영');
 -- 오래된 완료 120건이 미처리 115건 앞의 페이지를 차지하지 않아야 한다.
 insert into public.reservations(id,code,customer_id,plan,patient_name,patient_birth,patient_gender,patient_phone,guardian_name,guardian_phone,relation,treatment,purpose,use_date,arrive_time,reserve_time,duration,duration_minutes,depart_address,hospital_address)
 select gen_random_uuid(),'TEST-EXCEPTION-RESOLVED-'||i,customer_id,plan,patient_name,patient_birth,patient_gender,patient_phone,guardian_name,guardian_phone,relation,treatment,purpose,use_date,arrive_time,reserve_time,duration,duration_minutes,depart_address,hospital_address

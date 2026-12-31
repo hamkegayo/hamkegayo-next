@@ -21,8 +21,8 @@ export default async function ServiceExceptionsPage({
     if (error)
         return (
             <p role="alert">
-                전체/정산 담당자 권한 및 MFA 인증이 필요합니다. 조회 실패는 예외
-                건이 없다는 의미가 아닙니다.
+                관리자 권한 및 MFA 인증이 필요합니다. 조회 실패는 예외 건이
+                없다는 의미가 아닙니다.
             </p>
         );
     return (

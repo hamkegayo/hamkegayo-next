@@ -14,7 +14,7 @@ insert into public.profiles(id,name,role) values
 ('00000199-0085-4000-8000-000000000002','Retention Admin','ADMIN'),
 ('00000199-0085-4000-8000-000000000003','Other','USER');
 insert into public.partner_accounts(profile_id,login_id) values('00000199-0085-4000-8000-000000000001','retention-85');
-insert into public.admin_accounts(profile_id,duty) values('00000199-0085-4000-8000-000000000002','심사');
+insert into public.admin_accounts(profile_id,duty) values('00000199-0085-4000-8000-000000000002','운영');
 insert into public.partner_qualifications(id,partner_id,type,path,filename,size) values
 ('00000199-0085-4000-8000-000000000010','00000199-0085-4000-8000-000000000001','License','00000199-0085-4000-8000-000000000001/evidence/q.pdf','q.pdf',10),
 ('00000199-0085-4000-8000-000000000011','00000199-0085-4000-8000-000000000001','Legacy','00000199-0085-4000-8000-000000000001/legacy.pdf','legacy.pdf',10);

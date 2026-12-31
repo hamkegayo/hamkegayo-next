@@ -5,13 +5,13 @@ import { createClient } from "@/utils/supabase/server";
 
 /**
  * 파트너 교육 이수 확인 기록 (#255-3, 매뉴얼 10장).
- * 권한(심사 담당 + 2단계 인증)·입력 검증·감사 기록은 DB 함수가 한다.
+ * 권한(관리자 + 2단계 인증)·입력 검증·감사 기록은 DB 함수가 한다.
  */
 
 type Result = { ok: true } | { ok: false; message: string };
 
 const MESSAGE: Record<string, string> = {
-    forbidden: "심사 담당 권한과 2단계 인증이 필요합니다.",
+    forbidden: "관리자 권한과 2단계 인증이 필요합니다.",
     invalid_course: "교육 종류를 선택해 주세요.",
     invalid_date:
         "이수일을 확인해 주세요(오늘 이후 날짜는 입력할 수 없습니다).",

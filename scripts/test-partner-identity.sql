@@ -41,7 +41,7 @@ insert into public.profiles(id, name, role) values
 insert into public.partner_accounts(profile_id, login_id) values
 ('00000226-0000-4000-8000-000000000301', 'identity-test-226'),
 ('00000226-0000-4000-8000-000000000302', 'identity-other-226');
-insert into public.admin_accounts(profile_id, duty) values ('00000226-0000-4000-8000-000000000303', '심사');
+insert into public.admin_accounts(profile_id, duty) values ('00000226-0000-4000-8000-000000000303', '운영');
 
 select set_config('request.jwt.claims', '{"sub":"00000226-0000-4000-8000-000000000301","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;

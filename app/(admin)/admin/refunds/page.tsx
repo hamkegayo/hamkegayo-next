@@ -7,7 +7,7 @@ export default async function RefundsPage() {
     if (error)
         return (
             <p role="alert">
-                전체/정산 권한 및 MFA 인증이 필요합니다. 조회 실패는 대기 건이
+                관리자 권한 및 MFA 인증이 필요합니다. 조회 실패는 대기 건이
                 없다는 뜻이 아닙니다.
             </p>
         );

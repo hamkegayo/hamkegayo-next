@@ -2,7 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 
 /**
  * 운영자 직접 배정 화면 데이터 (#300) — 관리자 세션으로 RPC 를 부른다. service_role 은 쓰지 않는다.
- * 권한(관리자 + MFA + 전체/정산 duty)은 각 RPC 가 DB 에서 검증한다. 실패는 "없음"이 아니라 loadError 로 구분한다.
+ * 권한(관리자 + MFA + 전체/운영 유형)은 각 RPC 가 DB 에서 검증한다. 실패는 "없음"이 아니라 loadError 로 구분한다.
  */
 
 export type WaitingRow = {

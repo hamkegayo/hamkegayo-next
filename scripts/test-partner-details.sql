@@ -33,7 +33,7 @@ insert into public.profiles(id, name, role) values
 ('00000173-0000-4000-8000-000000000004', 'Detail Admin', 'ADMIN');
 insert into public.partner_accounts(profile_id, login_id, intro) values
 ('00000173-0000-4000-8000-000000000003', 'detail-test-173', 'Actual introduction');
-insert into public.admin_accounts(profile_id, duty) values ('00000173-0000-4000-8000-000000000004', '심사');
+insert into public.admin_accounts(profile_id, duty) values ('00000173-0000-4000-8000-000000000004', '운영');
 insert into public.reservations(id, code, customer_id, plan, patient_name, patient_birth, patient_gender, patient_phone, guardian_name, guardian_phone, relation, treatment, purpose, use_date, arrive_time, reserve_time, duration, duration_minutes, depart_address, hospital_address)
 values ('00000173-0000-4000-8000-000000000005', 'TEST-DETAIL-173', '00000173-0000-4000-8000-000000000001', 'basic', 'Test', '1960-01-01', 'female', '01000000000', 'Test', '01000000000', 'self', 'Test', 'Test', '2099-01-01', '09:00', '09:00', '2시간', 120, 'Test', 'Test');
 insert into public.reservation_applications(reservation_id, partner_id, status) values

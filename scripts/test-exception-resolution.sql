@@ -4,7 +4,7 @@ create function pg_temp.denied(sql text) returns void language plpgsql as $$ beg
 insert into auth.users(id,email) values('00000082-0000-4000-8000-000000000999','resolution-partner@example.invalid'),('00000082-0000-4000-8000-000000000998','resolution-admin@example.invalid');
 insert into public.profiles(id,name,role) values('00000082-0000-4000-8000-000000000999','Resolution Partner','PARTNER'),('00000082-0000-4000-8000-000000000998','Resolution Admin','ADMIN');
 insert into public.partner_accounts(profile_id,login_id) values('00000082-0000-4000-8000-000000000999','resolution-partner');
-insert into public.admin_accounts(profile_id,duty) values('00000082-0000-4000-8000-000000000998','정산');
+insert into public.admin_accounts(profile_id,duty) values('00000082-0000-4000-8000-000000000998','운영');
 -- #297 종료 시각은 실행일과 무관하게 미래로 두고, 종료 후 처리는 아래에서 ends_at 을 옮겨 확인한다.
 update public.opening_campaign set active=false,integration_ready=false,closed_at=null,used_count=3,ends_at=now()+interval '30 days' where id;
 do $$ declare i integer; uid uuid; rid uuid; pid uuid; sid uuid; gross integer; discount integer; campaign integer;

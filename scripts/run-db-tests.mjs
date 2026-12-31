@@ -101,6 +101,14 @@ export const SUITES = [
     ],
     ["관리자 권한·접근통제·접속기록 (#50)", [npm("test:admin")]],
     [
+        "관리자 루트·운영 2계층 · 루트 보호 · 세션 종료 (#353)",
+        [sql("test-admin-two-tier.sql"), node("test-admin-duty-transfer.mjs")],
+    ],
+    [
+        "루트 단독 정산·대체 재다운로드 · 직원 2인 검증 유지 (#355)",
+        [sql("test-root-solo-settlement.sql")],
+    ],
+    [
         "예약 파트너 상세 · 공개 동의 · 경력 심사 (#173)",
         [sql("test-partner-details.sql")],
     ],
