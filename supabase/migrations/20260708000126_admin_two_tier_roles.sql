@@ -266,7 +266,10 @@ begin
     raise exception 'last_root_admin' using errcode = '23514';
   end if;
 
-  update public.profiles set role = 'USER'::public.user_role
+  -- 말소한 업무 전용 계정은 이용자 계정으로도 쓰지 않도록 정지 상태로 둔다.
+  update public.profiles
+     set role = 'USER'::public.user_role,
+         status = 'SUSPENDED'::public.account_status
    where id = p_target and role = 'ADMIN'::public.user_role;
   if not found then
     raise exception 'not_an_admin' using errcode = 'P0002';

@@ -110,7 +110,7 @@ select pg_temp.assert((select count(*) from public.admin_list_role_grants(200)
   where target_email like 'tier-%' and action in ('GRANT','SUSPEND','RESTORE','REISSUE','REVOKE')) >= 5, 'history has every action');
 reset role;
 select pg_temp.assert(not exists(select 1 from auth.sessions where user_id='00000353-0000-4000-8000-000000000003'), 'revoke ends sessions');
-select pg_temp.assert((select role = 'USER' from public.profiles where id='00000353-0000-4000-8000-000000000003'), 'revoked root becomes user');
+select pg_temp.assert((select role = 'USER' and status = 'SUSPENDED' from public.profiles where id='00000353-0000-4000-8000-000000000003'), 'revoked root becomes suspended user');
 
 -- 말소 전에 받은 토큰으로는 아무것도 읽지 못한다.
 select pg_temp.as_admin('00000353-0000-4000-8000-000000000003');
