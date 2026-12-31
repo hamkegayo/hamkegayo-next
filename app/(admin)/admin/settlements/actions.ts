@@ -118,7 +118,7 @@ export async function recordTransferResult(
         return {
             ok: false,
             message: error.message.includes("independent_approver_required")
-                ? "승인 이력이 확인된 정산만 지급 완료로 기록할 수 있으며, 승인한 관리자와 다른 관리자가 처리해야 합니다."
+                ? "승인 이력이 확인된 정산만 지급 완료로 기록할 수 있습니다. 운영 담당자는 자신이 승인한 정산을 처리할 수 없습니다."
                 : "결과를 기록하지 못했습니다. 권한·배치 상태·정산 금액과 입력 내용을 확인해 주세요.",
         };
     revalidatePath("/admin");

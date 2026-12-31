@@ -106,9 +106,11 @@ export default async function TransferBatchesPage({
                                         }
                                     />
                                     <p className="text-muted-foreground text-xs">
-                                        정산 승인자 및 배치 생성자와 다른 정산
-                                        담당자만 최초 발급할 수 있습니다.
-                                        CSV에는 전체 계좌번호가 포함됩니다.
+                                        운영 담당자는 승인자·배치 생성자가 아닐
+                                        때 최초 발급할 수 있습니다. 전체
+                                        관리자는 단독 발급과 대체 재다운로드가
+                                        가능합니다. CSV에는 전체 계좌번호가
+                                        포함됩니다.
                                     </p>
                                 </div>
                                 {(selected.status === "DRAFT" ||
