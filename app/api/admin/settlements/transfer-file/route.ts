@@ -54,6 +54,15 @@ export async function POST(request: NextRequest) {
         const secondAdmin =
             error.message.includes("second_admin_required") ||
             error.message.includes("issuer_mismatch");
+        if (error.message.includes("invalid_reason")) {
+            return NextResponse.json(
+                {
+                    message:
+                        "발급 사유는 5~500자이며 '[루트'로 시작할 수 없습니다.",
+                },
+                { status: 400 },
+            );
+        }
         return NextResponse.json(
             {
                 message: independentApprover

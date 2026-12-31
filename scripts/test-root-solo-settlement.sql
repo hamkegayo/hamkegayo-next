@@ -60,7 +60,7 @@ values (pg_temp.uid(5), '004', '테스트은행', '123456789012', '9012', '테�
 do $$
 declare n int; v_res uuid; v_sv uuid; v_pay uuid;
 begin
-  for n in 1..7 loop
+  for n in 1..8 loop
     v_res := gen_random_uuid(); v_sv := gen_random_uuid(); v_pay := gen_random_uuid();
     insert into public.reservations(id, code, customer_id, plan, patient_name, patient_birth, patient_gender, patient_phone, guardian_name, guardian_phone, relation, treatment, purpose, use_date, arrive_time, reserve_time, duration, duration_minutes, depart_address, hospital_address)
     values (v_res, 'TEST-355-' || n, pg_temp.uid(4), 'basic', 'Test', '1960-01-01', 'female', '01000000000', 'Test', '01000000000', 'self', 'Test', 'Test', '2099-01-01', '09:00', '09:00', '2시간', 120, 'Test', 'Test');
@@ -159,7 +159,26 @@ reset role;
 select pg_temp.assert(not exists(select 1 from public.access_logs where action = 'TRANSFER_RESULT_RECORD'
   and target_id = current_setting('test.cancelled')::uuid and reason like '[루트%'), 'cancellation has no tag');
 
--- ---------- 5. 내부 함수는 직접 호출할 수 없다 ----------
+-- ---------- 5. 대체 재다운로드와 단독 처리가 겹치면 표시를 둘 다 남긴다 ----------
+select pg_temp.batch(8, 1, 1);  -- 루트가 승인·생성, 직원이 최초 발급
+select pg_temp.as_admin(2);
+set local role authenticated;
+select count(*) from public.admin_issue_transfer_file(pg_temp.bid(8), '직원 최초 발급');
+reset role;
+select pg_temp.as_admin(1);
+set local role authenticated;
+select count(*) from public.admin_issue_transfer_file(pg_temp.bid(8), '루트 승인 배치 대체 다운로드');
+reset role;
+select pg_temp.assert(pg_temp.logged('TRANSFER_FILE_DOWNLOAD', 8, 1, '[루트 대체 재다운로드] [루트 단독] 루트 승인 배치 대체 다운로드'), 'substitute and solo marks are both kept');
+
+-- ---------- 6. 입력 사유는 시스템 표시를 흉내 낼 수 없다 ----------
+select pg_temp.as_admin(2);
+set local role authenticated;
+select pg_temp.fails(pg_temp.issue(8, '[루트 단독] 위장 사유'), '22023', 'invalid_reason', 'reason cannot start with the root mark');
+select pg_temp.fails(pg_temp.issue(8, E'  \n[루트 대체 재다운로드] 위장 사유'), '22023', 'invalid_reason', 'leading whitespace does not bypass');
+reset role;
+
+-- ---------- 7. 내부 함수는 직접 호출할 수 없다 ----------
 select pg_temp.assert(not has_function_privilege('authenticated', 'public.admin_issue_transfer_file_before_approver_guard(uuid,text)', 'execute')
   and not has_function_privilege('authenticated', 'public.admin_record_transfer_result_before_approver_guard(uuid,text,text,text)', 'execute')
   and not has_function_privilege('anon', 'public.admin_issue_transfer_file(uuid,text)', 'execute')

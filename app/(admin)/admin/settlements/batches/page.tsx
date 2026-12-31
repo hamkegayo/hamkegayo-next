@@ -111,6 +111,13 @@ export default async function TransferBatchesPage({
                                         관리자는 단독 발급과 대체 재다운로드가
                                         가능합니다. CSV에는 전체 계좌번호가
                                         포함됩니다.
+                                        {selected.status === "FILE_ISSUED" && (
+                                            <strong className="text-foreground mt-1 block">
+                                                이미 발급된 배치입니다. 은행에서
+                                                기존 이체 여부를 먼저 확인한 뒤
+                                                다시 받으세요.
+                                            </strong>
+                                        )}
                                     </p>
                                 </div>
                                 {(selected.status === "DRAFT" ||

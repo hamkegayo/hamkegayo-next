@@ -38,6 +38,10 @@ begin
   if length(btrim(coalesce(p_reason, ''))) not between 5 and 500 then
     raise exception 'invalid_reason' using errcode = '22023';
   end if;
+  -- '[루트' 는 아래에서 붙이는 감사 표시다. 입력 사유가 흉내 내면 접속기록에서 구분할 수 없다.
+  if p_reason ~ '^[[:space:]]*\[루트' then
+    raise exception 'invalid_reason' using errcode = '22023';
+  end if;
   v_root := public.can_manage_admins();
 
   select b.status, b.created_by, b.issued_by
@@ -97,9 +101,11 @@ begin
     raise exception 'unpaid_settlement_in_batch' using errcode = '23514';
   end if;
 
+  -- 두 예외는 따로 판정한다. 함께 해당하면 표시를 둘 다 남긴다.
   if v_root and v_issuer is not null and v_issuer <> auth.uid() then
     v_tag := '[루트 대체 재다운로드] ';
-  elsif v_root and (
+  end if;
+  if v_root and (
     v_creator = auth.uid()
     or exists (
       select 1 from public.transfer_batch_settlements bs
@@ -107,7 +113,7 @@ begin
       where bs.batch_id = p_batch_id and st.approved_by = auth.uid()
     )
   ) then
-    v_tag := '[루트 단독] ';
+    v_tag := v_tag || '[루트 단독] ';
   end if;
 
   update public.transfer_batches
