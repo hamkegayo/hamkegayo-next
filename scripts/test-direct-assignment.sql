@@ -69,8 +69,7 @@ insert into public.profiles(id, name, role, status) values
   ('00000300-0000-4000-8000-000000000013', 'DA P3', 'PARTNER', 'SUSPENDED'),
   ('00000300-0000-4000-8000-000000000009', 'DA Account Admin', 'ADMIN', 'ACTIVE');
 insert into public.admin_accounts(profile_id, duty) values
-  ('00000300-0000-4000-8000-000000000001', '정산'),
-  ('00000300-0000-4000-8000-000000000009', '계정');
+  ('00000300-0000-4000-8000-000000000001', '운영');
 
 -- =============================================================
 -- 1. 기존 방식 보존 — 기본값과 확정 경로
@@ -236,9 +235,9 @@ select pg_temp.as_user('00000300-0000-4000-8000-000000000001', 'ADMIN', 'aal1');
 set local role authenticated;
 select pg_temp.denied($q$select * from public.admin_list_waiting_reservations()$q$, 'admin without MFA denied');
 reset role;
-select pg_temp.as_user('00000300-0000-4000-8000-000000000009', 'ADMIN');            -- 계정 담당(예약 권한 없음)
+select pg_temp.as_user('00000300-0000-4000-8000-000000000009', 'ADMIN');            -- 유형 없는 관리자(예약 권한 없음)
 set local role authenticated;
-select pg_temp.denied($q$select public.admin_assign_partner('00000300-0001-4000-8000-000000000010', '00000300-0000-4000-8000-000000000011', 'PHONE')$q$, 'wrong duty denied');
+select pg_temp.denied($q$select public.admin_assign_partner('00000300-0001-4000-8000-000000000010', '00000300-0000-4000-8000-000000000011', 'PHONE')$q$, 'admin without account row denied');
 reset role;
 
 -- 24시간 임박·경과 표시 (한국 시간 기준 시각 비교, ±10분 여유로 경계를 본다)

@@ -93,7 +93,7 @@ insert into auth.users(id, email) values
 insert into public.profiles(id, name, role, status) values
   ('${ADMIN}', 'CC Admin', 'ADMIN', 'ACTIVE'), ('${CUST}', 'CC Cust', 'USER', 'ACTIVE'),
   ('${P1}', 'CC P1', 'PARTNER', 'ACTIVE'), ('${P2}', 'CC P2', 'PARTNER', 'ACTIVE');
-insert into public.admin_accounts(profile_id, duty) values ('${ADMIN}', '정산');
+insert into public.admin_accounts(profile_id, duty) values ('${ADMIN}', '운영');
 `;
 
 /** 결제 완료(매칭 대기) 예약 한 건. 같은 날짜·시각이면 서로 일정이 겹친다. */

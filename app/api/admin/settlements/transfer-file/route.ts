@@ -57,9 +57,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
             {
                 message: independentApprover
-                    ? "승인 이력이 확인된 정산만 반출할 수 있으며, 승인 담당자와 다른 정산 담당자가 발급해야 합니다."
+                    ? "승인 이력이 확인된 정산만 반출할 수 있으며, 승인한 관리자와 다른 관리자가 발급해야 합니다."
                     : secondAdmin
-                      ? "배치 생성자와 다른 정산 담당자가 발급해야 합니다. 재다운로드는 최초 발급자만 가능합니다."
+                      ? "배치 생성자와 다른 관리자가 발급해야 합니다. 재다운로드는 최초 발급자만 가능합니다."
                       : "이체 파일을 발급하지 못했습니다.",
             },
             { status: independentApprover || secondAdmin ? 403 : 409 },

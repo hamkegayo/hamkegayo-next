@@ -28,8 +28,7 @@ export default async function TrainingsPage() {
     if (list.error)
         return (
             <p role="alert">
-                심사 담당 권한과 2단계 인증이 필요합니다. 관리자에게 문의해
-                주세요.
+                관리자 권한과 2단계 인증이 필요합니다. 관리자에게 문의해 주세요.
             </p>
         );
     const rows = (list.data ?? []) as Row[];

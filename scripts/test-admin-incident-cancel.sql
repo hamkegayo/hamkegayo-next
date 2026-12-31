@@ -3,7 +3,7 @@ create function pg_temp.assert(ok boolean,label text) returns void language plpg
 create function pg_temp.denied(sql text) returns void language plpgsql as $$ begin begin execute sql; exception when others then return; end; raise exception 'expected denied'; end; $$;
 insert into auth.users(id,email) values ('00000080-0000-4000-8000-000000000001','cancel-admin@example.invalid'),('00000080-0000-4000-8000-000000000002','cancel-owner@example.invalid');
 insert into public.profiles(id,name,role) values ('00000080-0000-4000-8000-000000000001','Cancel Admin','ADMIN'),('00000080-0000-4000-8000-000000000002','Cancel Owner','USER');
-insert into public.admin_accounts(profile_id,duty) values ('00000080-0000-4000-8000-000000000001','정산');
+insert into public.admin_accounts(profile_id,duty) values ('00000080-0000-4000-8000-000000000001','운영');
 insert into public.reservations(id,code,customer_id,plan,patient_name,patient_birth,patient_gender,patient_phone,guardian_name,guardian_phone,relation,treatment,purpose,use_date,arrive_time,reserve_time,duration,duration_minutes,depart_address,hospital_address)
 values ('00000080-0000-4000-8000-000000000003','TEST-CANCEL-80','00000080-0000-4000-8000-000000000002','basic','Test','1960-01-01','female','01000000000','Test','01000000000','self','Test','Test','2099-01-01','09:00','09:00','2시간',120,'Test','Test');
 insert into public.payments(id,reservation_id,type,status,order_id,gross_amount,payout_amount) values ('00000080-0000-4000-8000-000000000004','00000080-0000-4000-8000-000000000003','BASE','FAILED','TEST-CANCEL-PAY',1000,1000);
@@ -13,11 +13,11 @@ set local role authenticated;
 select pg_temp.denied($q$select public.admin_claim_incident_cancel('00000080-0000-4000-8000-000000000005','test recovery')$q$);
 reset role;
 select set_config('request.jwt.claims','{"sub":"00000080-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}',true);
-update public.admin_accounts set duty='계정' where profile_id='00000080-0000-4000-8000-000000000001';
+delete from public.admin_accounts where profile_id='00000080-0000-4000-8000-000000000001';
 set local role authenticated;
 select pg_temp.denied($q$select public.admin_claim_incident_cancel('00000080-0000-4000-8000-000000000005','test recovery')$q$);
 reset role;
-update public.admin_accounts set duty='정산' where profile_id='00000080-0000-4000-8000-000000000001';
+insert into public.admin_accounts(profile_id,duty) values ('00000080-0000-4000-8000-000000000001','운영');
 update public.payments set status='PAID' where id='00000080-0000-4000-8000-000000000004';
 set local role authenticated;
 select pg_temp.denied($q$select public.admin_claim_incident_cancel('00000080-0000-4000-8000-000000000005','test recovery')$q$);

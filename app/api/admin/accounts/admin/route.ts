@@ -5,8 +5,6 @@ import { isValidEmail, normalizeEmail } from "@/lib/otp";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
 
-const DUTIES = new Set(["계정", "심사", "정산"]);
-
 export async function POST(request: NextRequest) {
     if (request.headers.get("origin") !== request.nextUrl.origin) {
         return NextResponse.json(
@@ -17,12 +15,12 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient();
     const [{ data: allowed }, body] = await Promise.all([
-        supabase.rpc("can_issue_accounts"),
+        supabase.rpc("can_manage_admins"),
         request.json().catch(() => null) as Promise<unknown>,
     ]);
     if (allowed !== true) {
         return NextResponse.json(
-            { message: "계정 발급 권한이 없습니다." },
+            { message: "루트 관리자 권한이 없습니다." },
             { status: 403 },
         );
     }
@@ -44,23 +42,13 @@ export async function POST(request: NextRequest) {
         name.length > 50 ||
         email.length > 254 ||
         !isValidEmail(email) ||
-        !DUTIES.has(duty) ||
+        duty !== "운영" ||
         reason.length < 5 ||
         reason.length > 500
     ) {
         return NextResponse.json(
-            { message: "이름, 이메일, 담당 업무와 발급 사유를 확인해 주세요." },
+            { message: "이름, 이메일, 계정 유형과 발급 사유를 확인해 주세요." },
             { status: 400 },
-        );
-    }
-
-    const { data: canIssueDuty } = await supabase.rpc("can_issue_admin_duty", {
-        p_duty: duty,
-    });
-    if (canIssueDuty !== true) {
-        return NextResponse.json(
-            { message: "선택한 담당 업무를 발급할 권한이 없습니다." },
-            { status: 403 },
         );
     }
 

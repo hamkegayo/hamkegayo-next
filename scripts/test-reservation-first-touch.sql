@@ -75,7 +75,7 @@ insert into auth.users(id, email, raw_app_meta_data) values
 insert into public.profiles(id, name, role, status) values
 ('00000336-0000-4000-8000-000000000301', 'First Touch Partner', 'PARTNER', 'ACTIVE'),
 ('00000336-0000-4000-8000-000000000401', 'First Touch Admin', 'ADMIN', 'ACTIVE');
-insert into public.admin_accounts(profile_id, duty) values ('00000336-0000-4000-8000-000000000401', '정산');
+insert into public.admin_accounts(profile_id, duty) values ('00000336-0000-4000-8000-000000000401', '운영');
 select set_config('request.jwt.claims', '', true);
 update public.reservations set matching_mode = 'admin_direct', status = 'CONFIRMED', confirmed_partner_id = '00000336-0000-4000-8000-000000000301'
  where id = '00000336-0000-4000-8000-000000000102';

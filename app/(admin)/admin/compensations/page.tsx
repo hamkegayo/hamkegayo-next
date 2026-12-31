@@ -23,7 +23,7 @@ type Row = {
 };
 
 /**
- * 귀책 보상 포인트 지급 (#250). 전체/정산 담당자 + 2단계 인증.
+ * 귀책 보상 포인트 지급 (#250). 관리자 + 2단계 인증.
  * 약관 제16조 ⑧(파트너 직전 취소·20분 이상 지각·노쇼), 제19조 ③(귀책 미제공).
  */
 export default async function CompensationsPage() {
@@ -34,7 +34,7 @@ export default async function CompensationsPage() {
     if (error)
         return (
             <p role="alert">
-                전체/정산 권한 및 MFA 인증이 필요합니다. 조회 실패는 지급 이력이
+                관리자 권한 및 MFA 인증이 필요합니다. 조회 실패는 지급 이력이
                 없다는 뜻이 아닙니다.
             </p>
         );

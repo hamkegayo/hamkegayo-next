@@ -3,7 +3,7 @@ create function pg_temp.assert(ok boolean,label text) returns void language plpg
 create function pg_temp.denied(sql text) returns void language plpgsql as $$ begin begin execute sql; exception when others then return; end; raise exception 'expected denied'; end; $$;
 insert into auth.users(id,email) values ('00000079-0000-4000-8000-000000000001','refund-admin@example.invalid'),('00000079-0000-4000-8000-000000000002','refund-owner@example.invalid'),('00000079-0000-4000-8000-000000000003','refund-partner@example.invalid');
 insert into public.profiles(id,name,role) values ('00000079-0000-4000-8000-000000000001','Admin','ADMIN'),('00000079-0000-4000-8000-000000000002','Owner','USER'),('00000079-0000-4000-8000-000000000003','Partner','PARTNER');
-insert into public.admin_accounts(profile_id,duty) values ('00000079-0000-4000-8000-000000000001','정산');
+insert into public.admin_accounts(profile_id,duty) values ('00000079-0000-4000-8000-000000000001','운영');
 insert into public.reservations(id,code,customer_id,plan,patient_name,patient_birth,patient_gender,patient_phone,guardian_name,guardian_phone,relation,treatment,purpose,use_date,arrive_time,reserve_time,duration,duration_minutes,depart_address,hospital_address)
 values ('00000079-0000-4000-8000-000000000004','TEST-REFUND-79','00000079-0000-4000-8000-000000000002','basic','Test','1960-01-01','female','01000000000','Test','01000000000','self','Test','Test','2099-01-01','09:00','09:00','4시간',240,'Test','Test');
 insert into public.payments(id,reservation_id,type,status,order_id,transaction_id,gross_amount,commission_amount,payout_amount,commission_rate) values ('00000079-0000-4000-8000-000000000005','00000079-0000-4000-8000-000000000004','BASE','PAID','TEST-REFUND-PAY','test-tid',80000,16000,64000,0.2);
@@ -14,11 +14,11 @@ set local role authenticated;
 select pg_temp.denied($q$select public.admin_prepare_refund('00000079-0000-4000-8000-000000000007','검토 후 환불')$q$);
 reset role;
 select set_config('request.jwt.claims','{"sub":"00000079-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}',true);
-update public.admin_accounts set duty='계정' where profile_id='00000079-0000-4000-8000-000000000001';
+delete from public.admin_accounts where profile_id='00000079-0000-4000-8000-000000000001';
 set local role authenticated;
 select pg_temp.denied($q$select public.admin_refund_queue()$q$);
 reset role;
-update public.admin_accounts set duty='정산' where profile_id='00000079-0000-4000-8000-000000000001';
+insert into public.admin_accounts(profile_id,duty) values ('00000079-0000-4000-8000-000000000001','운영');
 set local role authenticated;
 select pg_temp.denied($q$select public.admin_claim_refund('00000079-0000-4000-8000-000000000007','검토 후 환불',60000,'test-tid')$q$);
 select public.admin_claim_refund('00000079-0000-4000-8000-000000000007','검토 후 환불',80000,'test-tid');

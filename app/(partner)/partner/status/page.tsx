@@ -72,7 +72,7 @@ function Item({
 
 /**
  * 인증/교육 상태 (#255-3). 흩어져 있던 상태를 한곳에 모아 보여 주고 각 화면으로 연결한다.
- * 교육 3종은 매뉴얼 10장 — 첫 업무 수락 전에 이수 확인. 기록은 운영센터(심사 담당)가 남긴다.
+ * 교육 3종은 매뉴얼 10장 — 첫 업무 수락 전에 이수 확인. 기록은 운영센터(관리자)가 남긴다.
  */
 export default async function PartnerStatusPage() {
     const [identity, quals, publicProfile, payout, training] =

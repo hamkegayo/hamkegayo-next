@@ -42,8 +42,7 @@ export default async function AdminSettlementsPage({
     } catch {
         return <p role="alert">정산 목록을 불러오지 못했습니다.</p>;
     }
-    if (!result.allowed)
-        return <p>정산 담당 권한과 2단계 인증이 필요합니다.</p>;
+    if (!result.allowed) return <p>관리자 권한과 2단계 인증이 필요합니다.</p>;
 
     const total = result.rows.reduce((sum, row) => sum + row.net, 0);
     const pending = result.rows.filter(

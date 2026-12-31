@@ -4,7 +4,7 @@ create function pg_temp.denied(sql text) returns void language plpgsql as $$ beg
 insert into auth.users(id,email) values ('00000199-0000-4000-8000-000000000001','evidence-partner@example.invalid'),('00000199-0000-4000-8000-000000000002','evidence-admin@example.invalid');
 insert into public.profiles(id,name,role) values ('00000199-0000-4000-8000-000000000001','Evidence Partner','PARTNER'),('00000199-0000-4000-8000-000000000002','Evidence Admin','ADMIN');
 insert into public.partner_accounts(profile_id,login_id) values ('00000199-0000-4000-8000-000000000001','evidence-test-199');
-insert into public.admin_accounts(profile_id,duty) values ('00000199-0000-4000-8000-000000000002','심사');
+insert into public.admin_accounts(profile_id,duty) values ('00000199-0000-4000-8000-000000000002','운영');
 insert into storage.objects(bucket_id,name) values ('partner-qualifications','00000199-0000-4000-8000-000000000001/evidence/one.pdf'),('partner-qualifications','00000199-0000-4000-8000-000000000001/evidence/two.pdf');
 select pg_temp.assert(public.partner_evidence_enabled(),'release 86 opens upload after notice');
 -- 고지 철회 등으로 다시 닫았을 때 제출이 막히는지 확인한다(롤백되므로 실제 값은 바뀌지 않는다).

@@ -6,7 +6,7 @@ import { COMPENSATION_ENABLED } from "./kinds";
 
 /**
  * 귀책 보상 포인트 지급·회수 (#250, 약관 제16조 ⑧ · 제19조 ③).
- * 권한(전체/정산 + MFA)·금액 상한·중복 확인·감사 기록·고객 알림은 모두 DB 함수가 한다.
+ * 권한(관리자 + MFA)·금액 상한·중복 확인·감사 기록·고객 알림은 모두 DB 함수가 한다.
  */
 
 export type CompensationTarget = {
@@ -28,7 +28,7 @@ type Result<T = undefined> =
 
 const MESSAGE: Record<string, string> = {
     on_hold: "귀책 보상 지급은 현재 운영 보류 중입니다.",
-    forbidden: "전체/정산 권한과 2단계 인증이 필요합니다.",
+    forbidden: "관리자 권한과 2단계 인증이 필요합니다.",
     reservation_not_found: "예약번호를 찾을 수 없습니다.",
     not_eligible: "매칭 중인 예약에는 지급할 수 없습니다.",
     invalid_kind: "보상 사유를 선택해 주세요.",
