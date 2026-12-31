@@ -7,8 +7,25 @@
 --       ④(취급자별 계정). 기존 마이그레이션은 수정하지 않는다.
 
 -- ---------- 1. duty 이관 ----------
--- 전체가 아닌 값(계정·심사·정산·null·예외 값)은 가장 낮은 유형인 운영으로 모은다.
-update public.admin_accounts set duty = '운영' where duty is distinct from '전체';
+-- 계정·심사·정산만 운영으로 옮긴다. null 이나 그 밖의 값은 지금 업무 권한이 하나도 없는
+-- 계정이라, 자동으로 권한을 주지 않고 적용을 멈춰 사람이 유형을 정하게 한다.
+do $$
+begin
+  if exists (
+       select 1 from public.admin_accounts
+        where duty is null or duty not in ('전체', '운영', '계정', '심사', '정산'))
+  then
+    raise exception 'admin_accounts.duty 가 비어 있거나 알 수 없는 계정이 있습니다. 각 계정의 duty 를 전체 또는 운영으로 정한 뒤 다시 적용하세요.';
+  end if;
+end $$;
+
+-- 권한 범위가 바뀌므로 이전 값을 권한 변경 내역에 남긴다(고시 제5조 ③). 처리자는 마이그레이션이라 null.
+insert into public.admin_role_grants (actor_id, target_id, action, reason)
+select null, profile_id, 'GRANT', '#353 관리자 유형 이관: ' || duty || ' → 운영'
+  from public.admin_accounts
+ where duty in ('계정', '심사', '정산');
+
+update public.admin_accounts set duty = '운영' where duty in ('계정', '심사', '정산');
 
 -- 활성 관리자가 있는데 루트가 없으면 관리자를 관리할 사람이 사라진다. 적용을 멈춘다.
 do $$
@@ -37,6 +54,51 @@ comment on column public.admin_accounts.duty is
 alter type public.admin_grant_action add value if not exists 'REISSUE';
 
 -- ---------- 2. 권한 판정 ----------
+-- 말소·정지·재발급은 이미 발급된 액세스 토큰에도 바로 적용돼야 한다. 세션 삭제는 리프레시와
+-- getUser() 만 막으므로, 판정할 때마다 DB 의 현재 권한과 세션을 다시 확인한다.
+create or replace function public.is_admin_live()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+      from public.profiles p
+      join auth.users u on u.id = p.id
+     where p.id = auth.uid()
+       and p.role = 'ADMIN'::public.user_role
+       and p.status = 'ACTIVE'::public.account_status
+       and coalesce((u.raw_app_meta_data ->> 'must_change_password')::boolean, false) = false
+  )
+  and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+  -- 끊긴 세션의 토큰은 계정이 다시 활성화돼도 쓸 수 없다. session_id 가 없는 토큰은 위 조건만 본다.
+  and (auth.jwt() ->> 'session_id' is null or exists (
+    select 1 from auth.sessions s
+     where s.user_id = auth.uid() and s.id::text = auth.jwt() ->> 'session_id'));
+$$;
+
+-- RLS·읽기 RPC 용. 클레임만 믿지 않고 is_admin_live() 까지 통과해야 한다.
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'ADMIN'
+     and coalesce(auth.jwt() -> 'app_metadata' ->> 'status', '') = 'ACTIVE'
+     and coalesce((auth.jwt() -> 'app_metadata' ->> 'must_change_password')::boolean, false) = false
+     and public.is_admin_live();
+$$;
+comment on function public.is_admin() is
+  '관리자 판정(aal2 필수). 클레임과 DB 의 현재 권한·세션을 함께 본다. 정책에서는 (select public.is_admin()) 으로 감싼다.';
+
+-- 관리자이거나 관리자였던 계정. 말소된 관리자는 role 이 USER 라 이력까지 본다.
+create or replace function public.is_admin_history_target(p_target uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select public.is_admin() and (
+    exists (select 1 from public.profiles
+             where id = p_target and role = 'ADMIN'::public.user_role)
+    or exists (select 1 from public.admin_role_grants
+                where target_id = p_target
+                  and action in ('GRANT'::public.admin_grant_action,
+                                 'REVOKE'::public.admin_grant_action)));
+$$;
+revoke all on function public.is_admin_history_target(uuid) from public, anon;
+grant execute on function public.is_admin_history_target(uuid) to authenticated;
+
 create or replace function public.can_manage_admins()
 returns boolean language sql stable security definer set search_path = '' as $$
   select public.is_admin_live() and exists (
@@ -94,16 +156,40 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 
 -- ---------- 3. 관리자 목록·이력은 루트만 직접 조회 ----------
--- 직원은 자기 유형만 읽는다. RPC 를 우회한 테이블 조회도 같은 경계를 따른다.
-drop policy if exists "admin_accounts_select_admin" on public.admin_accounts;
-create policy "admin_accounts_select_admin"
-  on public.admin_accounts for select
-  using (public.is_admin() and (profile_id = auth.uid() or public.can_manage_admins()));
+-- 직원은 자기 유형·프로필만 읽는다. RPC 를 우회한 테이블 조회도 같은 경계를 따른다.
+-- 판정 함수는 (select ...) 로 감싸 행마다 다시 계산하지 않는다.
+alter policy "admin_accounts_select_admin" on public.admin_accounts
+  using ((select public.is_admin())
+         and (profile_id = (select auth.uid()) or (select public.can_manage_admins())));
 
-drop policy if exists "admin_role_grants_select_admin" on public.admin_role_grants;
-create policy "admin_role_grants_select_admin"
-  on public.admin_role_grants for select
-  using (public.is_admin() and public.can_manage_admins());
+alter policy "admin_role_grants_select_admin" on public.admin_role_grants
+  using ((select public.is_admin()) and (select public.can_manage_admins()));
+
+alter policy "profiles_select_admin" on public.profiles
+  using ((select public.is_admin())
+         and (role <> 'ADMIN'::public.user_role
+              or id = (select auth.uid())
+              or (select public.can_manage_admins())));
+
+-- 타인의 관리자 관리 기록(발급·말소·재발급·정지·목록 조회)은 루트만 본다.
+alter policy "access_logs_select_admin" on public.access_logs
+  using ((select public.is_admin()) and (
+    actor_id = (select auth.uid())
+    or (select public.can_manage_admins())
+    or not (
+      action in ('ADMIN_GRANT', 'ADMIN_REVOKE', 'ADMIN_PASSWORD_REISSUE',
+                 'ADMIN_ACCOUNT_LIST', 'ADMIN_ROLE_HISTORY_LIST')
+      or (action = 'ACCOUNT_STATUS' and public.is_admin_history_target(subject_id)))));
+
+-- 나머지 is_admin() 정책은 판정 내용은 그대로 두고 행별 재평가만 없앤다.
+alter policy "points_select_admin" on public.points using ((select public.is_admin()));
+alter policy "partner_accounts_select_admin" on public.partner_accounts using ((select public.is_admin()));
+alter policy "settlements_select_admin" on public.settlements using ((select public.is_admin()));
+alter policy "payments_select_admin" on public.payments using ((select public.is_admin()));
+alter policy "refund_requests_select_own" on public.refund_requests
+  using ((select public.is_admin()) or exists (
+    select 1 from public.reservations r
+     where r.id = refund_requests.reservation_id and r.customer_id = auth.uid()));
 
 -- ---------- 4. 부여 ----------
 -- 루트 수를 바꾸는 함수(부여·말소·상태 변경)는 같은 잠금을 잡은 뒤 권한을 확인한다.
@@ -352,6 +438,8 @@ begin
       from public.admin_role_grants g
       left join public.profiles actor on actor.id = g.actor_id
       left join public.profiles target on target.id = g.target_id
+     -- 이용자·파트너 정지 내역은 관리자 권한 이력이 아니다.
+     where public.is_admin_history_target(g.target_id)
      order by g.created_at desc, g.id
      limit least(greatest(coalesce(p_limit, 50), 1), 200);
 end;

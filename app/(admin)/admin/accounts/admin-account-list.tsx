@@ -166,7 +166,9 @@ export function AdminAccountList({
                                         <span className="bg-muted ml-2 rounded-md px-2 py-0.5 text-xs">
                                             {account.duty === "전체"
                                                 ? "루트"
-                                                : "운영"}
+                                                : account.duty === "운영"
+                                                  ? "운영"
+                                                  : "유형 없음"}
                                         </span>
                                         <span
                                             className={`ml-2 text-xs ${account.status === "ACTIVE" ? "text-description-foreground" : "font-bold text-red-600"}`}

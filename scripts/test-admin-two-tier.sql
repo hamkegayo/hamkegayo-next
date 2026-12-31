@@ -89,6 +89,16 @@ select public.admin_set_account_status('00000353-0000-4000-8000-000000000002','S
 reset role;
 select pg_temp.assert(not exists(select 1 from auth.sessions where user_id='00000353-0000-4000-8000-000000000002'), 'suspend ends sessions');
 
+-- 정지 전에 받은 토큰(클레임은 ACTIVE)으로는 아무것도 읽지 못한다.
+select pg_temp.as_admin('00000353-0000-4000-8000-000000000002');
+set local role authenticated;
+select pg_temp.assert(not public.is_admin(), 'suspended token is not admin');
+select pg_temp.assert(not exists(select 1 from public.profiles where id <> '00000353-0000-4000-8000-000000000002'), 'suspended token reads no profiles');
+select pg_temp.fails($q$select * from public.admin_list_reservations()$q$, '42501', 'suspended token cannot list reservations');
+select pg_temp.fails($q$select * from public.admin_get_reservation(gen_random_uuid(), '정지 후 열람 시도')$q$, '42501', 'suspended token cannot read reservation');
+reset role;
+select pg_temp.as_admin('00000353-0000-4000-8000-000000000001');
+
 set local role authenticated;
 select public.admin_set_account_status('00000353-0000-4000-8000-000000000002','ACTIVE','직원 정지 해제');
 select public.admin_authorize_password_reissue('00000353-0000-4000-8000-000000000002','직원 비밀번호 분실');
@@ -101,6 +111,47 @@ select pg_temp.assert((select count(*) from public.admin_list_role_grants(200)
 reset role;
 select pg_temp.assert(not exists(select 1 from auth.sessions where user_id='00000353-0000-4000-8000-000000000003'), 'revoke ends sessions');
 select pg_temp.assert((select role = 'USER' from public.profiles where id='00000353-0000-4000-8000-000000000003'), 'revoked root becomes user');
+
+-- 말소 전에 받은 토큰으로는 아무것도 읽지 못한다.
+select pg_temp.as_admin('00000353-0000-4000-8000-000000000003');
+set local role authenticated;
+select pg_temp.assert(not public.is_admin(), 'revoked token is not admin');
+select pg_temp.assert(not exists(select 1 from public.profiles where id <> '00000353-0000-4000-8000-000000000003'), 'revoked token reads no profiles');
+select pg_temp.assert(not exists(select 1 from public.access_logs), 'revoked token reads no access logs');
+select pg_temp.fails($q$select * from public.admin_list_reservations()$q$, '42501', 'revoked token cannot list reservations');
+select pg_temp.fails($q$select * from public.admin_get_reservation(gen_random_uuid(), '말소 후 열람 시도')$q$, '42501', 'revoked token cannot read reservation');
+reset role;
+
+-- 끊긴 세션의 토큰은 정지를 풀어도 되살아나지 않는다.
+insert into auth.sessions(id, user_id) values
+  ('00000353-0000-4000-8000-0000000000aa', '00000353-0000-4000-8000-000000000002');
+create function pg_temp.as_session(p_session text) returns void language sql as $$
+  select set_config('request.jwt.claims',
+    '{"sub":"00000353-0000-4000-8000-000000000002","role":"authenticated","aal":"aal2","session_id":"'||p_session||'","app_metadata":{"role":"ADMIN","status":"ACTIVE"}}', true);
+$$;
+select pg_temp.as_session('00000353-0000-4000-8000-0000000000aa');
+select pg_temp.assert(public.is_admin() and public.is_admin_live(), 'live session token works');
+select pg_temp.as_session('00000353-0000-4000-8000-0000000000bb');
+select pg_temp.assert(not public.is_admin() and not public.is_admin_live(), 'ended session token is rejected');
+
+-- 직원은 타인의 관리자 프로필과 관리자 관리 기록을 직접 읽지 못한다.
+select pg_temp.as_admin('00000353-0000-4000-8000-000000000002');
+set local role authenticated;
+select pg_temp.assert((select count(*) from public.profiles where role = 'ADMIN') = 1, 'staff reads only own admin profile');
+select pg_temp.assert(exists(select 1 from public.profiles where id = '00000353-0000-4000-8000-000000000004'), 'staff still reads members');
+select pg_temp.assert(not exists(select 1 from public.access_logs
+  where actor_id <> '00000353-0000-4000-8000-000000000002'
+    and (action in ('ADMIN_GRANT','ADMIN_REVOKE','ADMIN_PASSWORD_REISSUE','ADMIN_ACCOUNT_LIST','ADMIN_ROLE_HISTORY_LIST')
+      or action = 'ACCOUNT_STATUS' and subject_id in (
+        '00000353-0000-4000-8000-000000000002', '00000353-0000-4000-8000-000000000003'))), 'staff cannot read admin management logs');
+reset role;
+select pg_temp.as_admin('00000353-0000-4000-8000-000000000001');
+set local role authenticated;
+select pg_temp.assert((select count(*) from public.access_logs where action in ('ADMIN_GRANT','ADMIN_REVOKE','ADMIN_PASSWORD_REISSUE')
+  and actor_id = '00000353-0000-4000-8000-000000000001') >= 3, 'root reads admin management logs');
+select pg_temp.assert(exists(select 1 from public.admin_list_role_grants(200) where target_email = 'tier-3@example.invalid' and action = 'REVOKE'), 'history keeps revoked admin');
+select pg_temp.assert(not exists(select 1 from public.admin_list_role_grants(200) where target_email = 'tier-4@example.invalid'), 'history excludes member suspension');
+reset role;
 
 -- 말소된 루트의 남은 토큰으로는 남은 루트를 말소·정지할 수 없다.
 select pg_temp.as_admin('00000353-0000-4000-8000-000000000003');

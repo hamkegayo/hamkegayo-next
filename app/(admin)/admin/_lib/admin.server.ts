@@ -85,6 +85,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
             supabase
                 .from("access_logs")
                 .select("id, action, occurred_at, reason")
+                .eq("actor_id", user.id)
                 .order("occurred_at", { ascending: false })
                 .limit(10),
             supabase.rpc("admin_social_unlink_summary"),
