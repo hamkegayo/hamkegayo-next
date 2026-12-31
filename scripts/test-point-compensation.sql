@@ -42,7 +42,7 @@ insert into public.profiles(id,name,role) values
   ('00000250-0000-4000-8000-000000000001','Comp Admin','ADMIN'),
   ('00000250-0000-4000-8000-000000000002','Comp User','USER'),
   ('00000250-0000-4000-8000-000000000003','Comp Partner','PARTNER');
-insert into public.admin_accounts(profile_id,duty) values ('00000250-0000-4000-8000-000000000001','정산');
+insert into public.admin_accounts(profile_id,duty) values ('00000250-0000-4000-8000-000000000001','운영');
 
 insert into public.reservations(id, code, customer_id, status, plan, use_date, arrive_time, reserve_time,
                                 duration, duration_minutes, hospital_address, confirmed_partner_id)
@@ -64,14 +64,14 @@ set local role authenticated;
 select pg_temp.denied($q$select public.admin_grant_compensation('00000250-0000-4000-8000-000000000010','PARTNER_NO_SHOW',5000,'파트너 노쇼 보상','CS-001')$q$, 'admin without MFA cannot grant');
 reset role;
 
-update public.admin_accounts set duty='계정' where profile_id='00000250-0000-4000-8000-000000000001';
+delete from public.admin_accounts where profile_id='00000250-0000-4000-8000-000000000001';
 select set_config('request.jwt.claims','{"sub":"00000250-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}',true);
 set local role authenticated;
-select pg_temp.denied($q$select public.admin_grant_compensation('00000250-0000-4000-8000-000000000010','PARTNER_NO_SHOW',5000,'파트너 노쇼 보상','CS-001')$q$, 'account duty cannot grant');
+select pg_temp.denied($q$select public.admin_grant_compensation('00000250-0000-4000-8000-000000000010','PARTNER_NO_SHOW',5000,'파트너 노쇼 보상','CS-001')$q$, 'admin without account row cannot grant');
 reset role;
-update public.admin_accounts set duty='정산' where profile_id='00000250-0000-4000-8000-000000000001';
+insert into public.admin_accounts(profile_id,duty) values ('00000250-0000-4000-8000-000000000001','운영');
 
--- 정산 담당 + MFA
+-- 운영 관리자 + MFA
 set local role authenticated;
 select pg_temp.assert((select code from public.admin_compensation_target('TEST-COMP-250')) = 'TEST-COMP-250', 'target lookup by code');
 select pg_temp.denied($q$select public.admin_grant_compensation('00000250-0000-4000-8000-000000000010','PARTNER_NO_SHOW',100001,'파트너 노쇼 보상','CS-001')$q$, 'over 100,000P rejected');

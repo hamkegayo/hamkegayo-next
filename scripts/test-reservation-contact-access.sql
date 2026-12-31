@@ -64,7 +64,7 @@ insert into public.profiles(id, name, role, status) values
   ('00000335-0000-4000-8000-000000000002', 'CC Cust', 'USER', 'ACTIVE'),
   ('00000335-0000-4000-8000-000000000011', 'CC P1', 'PARTNER', 'ACTIVE'),
   ('00000335-0000-4000-8000-000000000012', 'CC P2', 'PARTNER', 'ACTIVE');
-insert into public.admin_accounts(profile_id, duty) values ('00000335-0000-4000-8000-000000000001', '정산');
+insert into public.admin_accounts(profile_id, duty) values ('00000335-0000-4000-8000-000000000001', '운영');
 
 -- ---------- 예약 ----------
 --  1 확정(P1 담당)   2 결제 완료·미배정   3 기존 방식 매칭 전(검토 단계)

@@ -1,10 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-
-const ALL_DUTIES = ["계정", "심사", "정산"] as const;
-type Duty = (typeof ALL_DUTIES)[number];
 
 type IssuedAccount = {
     id: string;
@@ -12,16 +10,10 @@ type IssuedAccount = {
     temporaryPassword: string;
 };
 
-export function AdminAccountForm({
-    issuerDuty,
-}: {
-    issuerDuty: string | null;
-}) {
-    const duties: readonly Duty[] =
-        issuerDuty === "전체" ? ALL_DUTIES : ["심사", "정산"];
+export function AdminAccountForm() {
+    const router = useRouter();
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
-    const [duty, setDuty] = useState<Duty>(duties[0]);
     const [reason, setReason] = useState("");
     const [deliveryConfirmed, setDeliveryConfirmed] = useState(false);
     const [issued, setIssued] = useState<IssuedAccount | null>(null);
@@ -38,7 +30,7 @@ export function AdminAccountForm({
             const response = await fetch("/api/admin/accounts/admin", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, email, duty, reason }),
+                body: JSON.stringify({ name, email, duty: "운영", reason }),
             });
             const result = (await response.json()) as Partial<IssuedAccount> & {
                 message?: string;
@@ -64,6 +56,7 @@ export function AdminAccountForm({
             setReason("");
             setDeliveryConfirmed(false);
             toast.success("관리자 전용 계정을 발급했습니다.");
+            router.refresh();
         });
     };
 
@@ -106,10 +99,11 @@ export function AdminAccountForm({
             onSubmit={issue}
         >
             <div>
-                <h2 className="text-lg font-bold">관리자 계정 발급</h2>
+                <h2 className="text-lg font-bold">운영 관리자 계정 발급</h2>
                 <p className="text-description-foreground mt-1 text-sm">
                     임시 비밀번호는 발급 직후 한 번만 표시됩니다. 수신자는 첫
                     로그인에서 비밀번호 변경과 2단계 인증을 완료해야 합니다.
+                    루트 권한은 이 화면에서 발급할 수 없습니다.
                 </p>
             </div>
             <div>
@@ -148,27 +142,6 @@ export function AdminAccountForm({
                     autoComplete="off"
                     className="border-input bg-background mt-2 w-full rounded-lg border px-3.5 py-2"
                 />
-            </div>
-            <div>
-                <label htmlFor="admin-duty" className="text-sm font-semibold">
-                    담당 업무
-                </label>
-                <select
-                    id="admin-duty"
-                    value={duty}
-                    onChange={(event) => setDuty(event.target.value as Duty)}
-                    disabled={pending}
-                    className="border-input bg-background mt-2 w-full rounded-lg border px-3.5 py-2"
-                >
-                    {duties.map((value) => (
-                        <option key={value} value={value}>
-                            {value}
-                        </option>
-                    ))}
-                </select>
-                <p className="text-description-foreground mt-1 text-xs">
-                    전체 권한은 이 화면에서 발급할 수 없습니다.
-                </p>
             </div>
             <div>
                 <label

@@ -44,10 +44,7 @@ export async function POST(request: NextRequest) {
     );
     if (authorizationError) {
         return NextResponse.json(
-            {
-                message:
-                    "재발급 권한이 없거나 이미 최초 비밀번호 변경을 완료한 계정입니다.",
-            },
+            { message: "임시 비밀번호를 재발급할 권한이 없습니다." },
             { status: 403 },
         );
     }

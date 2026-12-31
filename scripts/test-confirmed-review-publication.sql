@@ -8,11 +8,11 @@ set local role authenticated;
 select pg_temp.denied($q$select public.admin_review_publication_queue('후기 공개 동의 확인')$q$);
 reset role;
 select set_config('request.jwt.claims','{"sub":"00000080-0000-4000-8000-000000000081","role":"authenticated","aal":"aal2"}',true);
-update public.admin_accounts set duty='정산' where profile_id='00000080-0000-4000-8000-000000000081';
+delete from public.admin_accounts where profile_id='00000080-0000-4000-8000-000000000081';
 set local role authenticated;
 select pg_temp.denied($q$select public.admin_review_publication_queue('후기 공개 동의 확인')$q$);
 reset role;
-update public.admin_accounts set duty='전체' where profile_id='00000080-0000-4000-8000-000000000081';
+insert into public.admin_accounts(profile_id,duty) values ('00000080-0000-4000-8000-000000000081','운영');
 set local role authenticated;
 do $$ begin
  if jsonb_array_length(public.admin_review_publication_queue('후기 공개 동의 확인')->'reviews')<>12 then raise exception 'admin queue incomplete';end if;

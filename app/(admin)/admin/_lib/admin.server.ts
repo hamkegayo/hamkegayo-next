@@ -10,6 +10,8 @@ import { createClient } from "@/utils/supabase/server";
 
 export type AdminOverview = {
     name: string;
+    /** 계정 유형 — 전체는 루트, 운영은 직원 (#353) */
+    isRoot: boolean | null;
     /** 자격 심사 대기 건수 */
     pendingQualifications: number;
     /** 지급 대기 정산 건수 */
@@ -35,6 +37,7 @@ export type AdminOverview = {
 
 const EMPTY: AdminOverview = {
     name: "관리자",
+    isRoot: null,
     pendingQualifications: 0,
     pendingSettlements: 0,
     reservationCount: 0,
@@ -62,6 +65,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
             incidents,
             logs,
             unlinks,
+            account,
         ] = await Promise.all([
             supabase
                 .from("profiles")
@@ -84,6 +88,11 @@ export async function getAdminOverview(): Promise<AdminOverview> {
                 .order("occurred_at", { ascending: false })
                 .limit(10),
             supabase.rpc("admin_social_unlink_summary"),
+            supabase
+                .from("admin_accounts")
+                .select("duty")
+                .eq("profile_id", user.id)
+                .maybeSingle(),
         ]);
 
         const incidentSummary = (incidents.data?.[0] ?? null) as {
@@ -95,6 +104,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
 
         return {
             name: profile.data?.name ?? "관리자",
+            isRoot: account.data ? account.data.duty === "전체" : null,
             pendingQualifications: quals.count ?? 0,
             pendingSettlements: settlements.count ?? 0,
             reservationCount: reservations.data?.length ?? 0,

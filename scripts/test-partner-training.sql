@@ -36,7 +36,7 @@ insert into public.profiles(id,name,role) values
   ('00000255-0000-4000-8000-000000000002','Train P1','PARTNER'),
   ('00000255-0000-4000-8000-000000000003','Train P2','PARTNER'),
   ('00000255-0000-4000-8000-000000000004','Train User','USER');
-insert into public.admin_accounts(profile_id,duty) values ('00000255-0000-4000-8000-000000000001','심사');
+insert into public.admin_accounts(profile_id,duty) values ('00000255-0000-4000-8000-000000000001','운영');
 insert into public.partner_accounts(profile_id,login_id) values
   ('00000255-0000-4000-8000-000000000002','train-p1'),
   ('00000255-0000-4000-8000-000000000003','train-p2');

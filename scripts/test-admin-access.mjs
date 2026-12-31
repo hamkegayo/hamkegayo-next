@@ -324,10 +324,10 @@ async function main() {
 
     await admin
         .from("admin_accounts")
-        .upsert({ profile_id: adminId, duty: "심사" });
+        .upsert({ profile_id: adminId, duty: "운영" });
     const aal1Review = await adminClient.rpc("can_review_qualifications");
     check(
-        "심사 담당이어도 2단계 인증 전에는 심사 불가",
+        "운영 관리자도 2단계 인증 전에는 심사 불가",
         aal1Review.data === false,
     );
     await upgradeToAal2(adminClient);
@@ -345,6 +345,7 @@ async function main() {
     });
     if (issuedPartner.error) throw issuedPartner.error;
     const issuedPartnerId = issuedPartner.data.user.id;
+    await admin.from("admin_accounts").delete().eq("profile_id", adminId);
     const deniedIssue = await adminClient.rpc(
         "admin_register_partner_account",
         {
@@ -353,13 +354,15 @@ async function main() {
             p_reason: "TEST-56 파트너 전용 계정 발급",
         },
     );
-    check("심사 담당은 계정 발급 불가", deniedIssue.error?.code === "42501");
+    check(
+        "유형이 없는 관리자는 계정 발급 불가",
+        deniedIssue.error?.code === "42501",
+    );
     await admin
         .from("admin_accounts")
-        .update({ duty: "계정" })
-        .eq("profile_id", adminId);
+        .upsert({ profile_id: adminId, duty: "운영" });
     const issueAllowed = await adminClient.rpc("can_issue_accounts");
-    check("계정 담당은 MFA 후 계정 발급 가능", issueAllowed.data === true);
+    check("운영 관리자는 MFA 후 파트너 계정 발급 가능", issueAllowed.data === true);
     const issued = await adminClient.rpc("admin_register_partner_account", {
         p_target: issuedPartnerId,
         p_login_id: ISSUED_PARTNER_LOGIN.toUpperCase(),
@@ -570,22 +573,21 @@ async function main() {
         .single();
     if (settlementError) throw settlementError;
 
-    await admin
-        .from("admin_accounts")
-        .update({ duty: "심사" })
-        .eq("profile_id", adminId);
+    await admin.from("admin_accounts").delete().eq("profile_id", adminId);
     const deniedSettlement = await adminClient.rpc("can_manage_settlements");
-    check("심사 담당은 정산 관리 불가", deniedSettlement.data === false);
+    check(
+        "유형이 없는 관리자는 정산 관리 불가",
+        deniedSettlement.data === false,
+    );
     await admin
         .from("admin_accounts")
-        .update({ duty: "정산" })
-        .eq("profile_id", adminId);
+        .upsert({ profile_id: adminId, duty: "운영" });
     const settlementList = await adminClient.rpc("admin_list_settlements", {
         p_partner: partnerId,
         p_limit: 20,
     });
     check(
-        "정산 담당은 필터 목록 조회 가능",
+        "운영 관리자는 필터 목록 조회 가능",
         !settlementList.error &&
             settlementList.data?.some((row) => row.id === settlement.id),
         settlementList.error?.message,
@@ -664,7 +666,7 @@ async function main() {
     const { id: approverId, client: approverClient } = await makeVerifiedAdmin(
         "test-admin-approver-56@example.com",
     );
-    await admin.from("admin_accounts").upsert({ profile_id: approverId, duty: "정산" });
+    await admin.from("admin_accounts").upsert({ profile_id: approverId, duty: "운영" });
     await upgradeToAal2(approverClient);
     const reapprovedSettlement = await approverClient.rpc(
         "admin_approve_settlements",
@@ -800,10 +802,10 @@ async function main() {
     const resultArgs = { p_batch_id: transferBatch.data.id, p_status: "COMPLETED", p_reference: "TEST-177 은행 결과 대조", p_reason: "TEST-177 전건 지급 성공 확인" };
     const approverResult = await approverClient.rpc("admin_record_transfer_result", resultArgs);
     check("승인 담당자는 지급 완료 기록 불가", approverResult.error?.message === "independent_approver_required");
-    await admin.from("admin_accounts").update({ duty: "계정" }).eq("profile_id", adminId);
+    await admin.from("admin_accounts").delete().eq("profile_id", adminId);
     const wrongTransferDuty = await adminClient.rpc("admin_record_transfer_result", resultArgs);
-    check("계정 담당은 이체 결과 기록 차단", wrongTransferDuty.error?.code === "42501");
-    await admin.from("admin_accounts").update({ duty: "정산" }).eq("profile_id", adminId);
+    check("유형이 없는 관리자는 이체 결과 기록 차단", wrongTransferDuty.error?.code === "42501");
+    await admin.from("admin_accounts").upsert({ profile_id: adminId, duty: "운영" });
     const badResult = await adminClient.rpc("admin_record_transfer_result", { ...resultArgs, p_reason: "짧음" });
     check("이체 결과 기록 사유 검증", badResult.error?.code === "22023");
     await admin.from("payments").update({ status: "FAILED" }).eq("id", paidFixtureId);
@@ -1203,9 +1205,12 @@ async function main() {
     section("8. 권한 부여·말소 내역 (고시 제5조 ③)");
     // =============================================================
     // 관리자는 전용 계정으로만 만든다. 쓰던 계정 승격은 막혀야 한다.
+    await admin
+        .from("admin_accounts")
+        .upsert({ profile_id: adminId, duty: "전체" });
     const promoteCustomer = await adminClient.rpc("admin_grant_role", {
         p_target: userId,
-        p_duty: "정산",
+        p_duty: "운영",
         p_reason: "TEST-50 고객 계정 승격 시도",
     });
     check(
@@ -1223,6 +1228,7 @@ async function main() {
 
     const promotePartner = await adminClient.rpc("admin_grant_role", {
         p_target: partnerId,
+        p_duty: "운영",
         p_reason: "TEST-50 파트너 승격 시도",
     });
     check("파트너 계정도 승격할 수 없음", !!promotePartner.error);
@@ -1246,57 +1252,36 @@ async function main() {
 
     await admin
         .from("admin_accounts")
-        .update({ duty: "심사" })
+        .update({ duty: "운영" })
         .eq("profile_id", adminId);
-    const wrongDutyGrant = await adminClient.rpc("admin_grant_role", {
+    const staffGrant = await adminClient.rpc("admin_grant_role", {
         p_target: dedicatedId,
-        p_duty: "정산",
-        p_reason: "TEST-56 계정 담당 외 발급 차단",
+        p_duty: "운영",
+        p_reason: "TEST-353 직원의 관리자 발급 차단",
     });
     check(
-        "계정 담당이 아닌 관리자는 관리자 계정 발급 불가",
-        wrongDutyGrant.error?.code === "42501",
+        "운영 관리자는 관리자 계정 발급 불가",
+        staffGrant.error?.code === "42501",
     );
-    await admin
-        .from("admin_accounts")
-        .update({ duty: "계정" })
-        .eq("profile_id", adminId);
-    const [
-        accountCanReview,
-        accountCanSettle,
-        accountCanAccount,
-        accountCanAll,
-    ] = await Promise.all([
-        adminClient.rpc("can_issue_admin_duty", { p_duty: "심사" }),
-        adminClient.rpc("can_issue_admin_duty", { p_duty: "정산" }),
-        adminClient.rpc("can_issue_admin_duty", { p_duty: "계정" }),
-        adminClient.rpc("can_issue_admin_duty", { p_duty: "전체" }),
-    ]);
-    check("계정 담당은 심사 duty 발급 가능", accountCanReview.data === true);
-    check("계정 담당은 정산 duty 발급 가능", accountCanSettle.data === true);
-    check("계정 담당은 계정 duty 발급 불가", accountCanAccount.data === false);
-    check("계정 담당은 전체 duty 발급 불가", accountCanAll.data === false);
     await admin
         .from("admin_accounts")
         .update({ duty: "전체" })
         .eq("profile_id", adminId);
-    const [allCanAccount, allCanAll] = await Promise.all([
-        adminClient.rpc("can_issue_admin_duty", { p_duty: "계정" }),
+    const [rootCanStaff, rootCanRoot] = await Promise.all([
+        adminClient.rpc("can_issue_admin_duty", { p_duty: "운영" }),
         adminClient.rpc("can_issue_admin_duty", { p_duty: "전체" }),
     ]);
-    check("전체 담당은 계정 duty 발급 가능", allCanAccount.data === true);
-    check("전체 duty는 UI/RPC 발급 불가", allCanAll.data === false);
-    await admin
-        .from("admin_accounts")
-        .update({ duty: "계정" })
-        .eq("profile_id", adminId);
+    check("루트는 운영 유형 발급 가능", rootCanStaff.data === true);
+    check("루트(전체) 유형은 UI/RPC 발급 불가", rootCanRoot.data === false);
     const selfGrant = await adminClient.rpc("admin_grant_role", {
-        p_target: adminId, p_duty: "정산", p_reason: "TEST-177 자기 정산 권한 상승 차단",
+        p_target: adminId,
+        p_duty: "운영",
+        p_reason: "TEST-177 자기 유형 변경 차단",
     });
-    check("계정 담당자의 자기 직무 변경 차단", selfGrant.error?.code === "42501");
+    check("자기 유형 변경 차단", selfGrant.error?.code === "42501");
     const grant = await adminClient.rpc("admin_grant_role", {
         p_target: dedicatedId,
-        p_duty: "정산",
+        p_duty: "운영",
         p_reason: "TEST-50 전용 계정 발급",
     });
     check(
@@ -1304,17 +1289,6 @@ async function main() {
         !grant.error,
         grant.error?.message,
     );
-
-    const changeExistingAdmin = await adminClient.rpc("admin_grant_role", {
-        p_target: dedicatedId, p_duty: "심사", p_reason: "TEST-177 기존 관리자 직무 변경 차단",
-    });
-    check("계정 담당자는 다른 기존 관리자 직무도 변경 불가", changeExistingAdmin.error?.code === "42501");
-    await admin.from("admin_accounts").update({duty:"전체"}).eq("profile_id",adminId);
-    const fullAdminChange = await adminClient.rpc("admin_grant_role", {
-        p_target: dedicatedId, p_duty: "정산", p_reason: "TEST-177 전체 관리자 기존 직무 변경",
-    });
-    check("전체 관리자만 다른 기존 관리자 직무 변경 가능", !fullAdminChange.error);
-    await admin.from("admin_accounts").update({duty:"계정"}).eq("profile_id",adminId);
 
     const { data: granted } = await admin
         .from("profiles")
@@ -1338,7 +1312,7 @@ async function main() {
         },
     );
     check(
-        "최초 비밀번호 변경 전에는 권한 범위 내 재발급 승인",
+        "루트는 다른 관리자의 임시 비밀번호 재발급 승인",
         !reissueApproval.error,
         reissueApproval.error?.message,
     );
@@ -1352,13 +1326,19 @@ async function main() {
         "admin_authorize_password_reissue",
         {
             p_target: dedicatedId,
-            p_reason: "TEST-56 변경 완료 계정 재발급 차단",
+            p_reason: "TEST-353 변경 완료 계정 재발급",
         },
     );
     check(
-        "최초 비밀번호 변경 완료 후에는 재발급 불가",
-        reissueAfterChange.error?.code === "23514",
+        "루트는 최초 비밀번호 변경을 마친 관리자에게도 재발급 가능",
+        !reissueAfterChange.error,
+        reissueAfterChange.error?.message,
     );
+    const selfReissue = await adminClient.rpc(
+        "admin_authorize_password_reissue",
+        { p_target: adminId, p_reason: "TEST-353 자기 재발급 차단" },
+    );
+    check("자기 자신 재발급 차단", selfReissue.error?.code === "42501");
 
     const { data: grantRows } = await admin
         .from("admin_role_grants")
@@ -1384,38 +1364,15 @@ async function main() {
         .single();
     check("말소 후 role 이 USER 로 복귀", revoked.role === "USER");
 
-    // 이 검사는 "활성 관리자가 나 혼자"일 때만 의미가 있다.
-    // 로컬에 seed:admin 계정 등이 남아 있을 수 있으므로 잠시 재워두고 확인한다.
-    const { data: others } = await admin
-        .from("profiles")
-        .select("id")
-        .eq("role", "ADMIN")
-        .eq("status", "ACTIVE")
-        .neq("id", adminId);
-    const otherIds = (others ?? []).map((o) => o.id);
-    if (otherIds.length) {
-        await admin
-            .from("profiles")
-            .update({ status: "SUSPENDED" })
-            .in("id", otherIds);
-    }
-
-    const lastAdmin = await adminClient.rpc("admin_revoke_role", {
+    const selfRevoke = await adminClient.rpc("admin_revoke_role", {
         p_target: adminId,
-        p_reason: "TEST-50 마지막 관리자",
+        p_reason: "TEST-353 자기 말소",
     });
     check(
-        `마지막 관리자는 스스로를 말소할 수 없음 (다른 관리자 ${otherIds.length}명 일시 정지)`,
-        !!lastAdmin.error,
-        "말소가 통과했다 — 복구 불가 상태가 된다",
+        "루트도 자기 자신은 말소할 수 없음",
+        selfRevoke.error?.message === "self_revoke_forbidden",
+        "말소가 통과했다 — 복구 불가 상태가 될 수 있다",
     );
-
-    if (otherIds.length) {
-        await admin
-            .from("profiles")
-            .update({ status: "ACTIVE" })
-            .in("id", otherIds);
-    }
 
     // =============================================================
     section("9. 현장 고지·오류 처리 (매뉴얼 대응카드 13 · 26)");
@@ -1591,21 +1548,19 @@ async function main() {
         p_status: "VERIFIED",
         p_reason: "TEST-56 증빙 확인 완료",
     };
-    await admin
-        .from("admin_accounts")
-        .upsert({ profile_id: adminId, duty: "정산" });
+    await admin.from("admin_accounts").delete().eq("profile_id", adminId);
     const wrongDuty = await adminClient.rpc(
         "admin_review_qualification",
         reviewArgs,
     );
-    check("정산 담당은 자격 심사 불가", wrongDuty.error?.code === "42501");
+    check("유형이 없는 관리자는 자격 심사 불가", wrongDuty.error?.code === "42501");
     const oldBypass = await adminClient.rpc("admin_verify_qualification", {
         p_id: qualificationId,
         p_status: "VERIFIED",
         p_reason: reviewArgs.p_reason,
     });
     check(
-        "구 심사 RPC도 담당업무 우회 불가",
+        "구 심사 RPC도 계정 유형 우회 불가",
         oldBypass.error?.code === "42501",
     );
     const userReview = await userClient.rpc(
@@ -1615,8 +1570,7 @@ async function main() {
     check("일반 사용자는 자격 심사 불가", userReview.error?.code === "42501");
     await admin
         .from("admin_accounts")
-        .update({ duty: "심사" })
-        .eq("profile_id", adminId);
+        .upsert({ profile_id: adminId, duty: "운영" });
     const noFileLog = await adminClient.rpc("can_read_qualification_file", {
         p_path: proofPath,
     });
@@ -1753,7 +1707,7 @@ async function main() {
 
     const suspendedLive = await adminClient.rpc("is_admin_live");
     const suspendedReview = await adminClient.rpc("can_review_qualifications");
-    check("정지된 심사 담당 권한 즉시 해제", suspendedReview.data === false);
+    check("정지된 운영 관리자 권한 즉시 해제", suspendedReview.data === false);
     check(
         "정지 즉시 is_admin_live() = false (JWT 갱신 전에도)",
         suspendedLive.data === false,

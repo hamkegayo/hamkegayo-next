@@ -11,7 +11,7 @@
 // 운영 프로젝트에서는 이 스크립트를 쓰지 않는다.
 //   Supabase 대시보드에서 사용자를 만든 뒤 SQL Editor 에서 아래를 실행한다.
 //     update public.profiles set role = 'ADMIN' where id = '<uuid>';
-//     insert into public.admin_accounts (profile_id) values ('<uuid>');
+//     insert into public.admin_accounts (profile_id, duty) values ('<uuid>', '전체');
 //     insert into public.admin_role_grants (target_id, action, reason)
 //       values ('<uuid>', 'GRANT', '최초 관리자 지정');
 //
@@ -90,13 +90,11 @@ async function main() {
     });
     if (pErr) throw pErr;
 
-    const { error: aErr } = await admin
-        .from("admin_accounts")
-        .upsert({
-            profile_id: id,
-            duty: "전체",
-            memo: "로컬 개발용 최초 관리자",
-        });
+    const { error: aErr } = await admin.from("admin_accounts").upsert({
+        profile_id: id,
+        duty: "전체",
+        memo: "로컬 개발용 최초 관리자",
+    });
     if (aErr) throw aErr;
 
     // 고시 제5조 ③ — 권한 부여 내역을 남긴다. 부여자가 없으므로 actor_id 는 null.

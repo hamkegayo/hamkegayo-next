@@ -29,8 +29,7 @@ export default async function TransferBatchesPage({
     } catch {
         return <p role="alert">이체 배치 목록을 불러오지 못했습니다.</p>;
     }
-    if (!result.allowed)
-        return <p>정산 담당 권한과 2단계 인증이 필요합니다.</p>;
+    if (!result.allowed) return <p>관리자 권한과 2단계 인증이 필요합니다.</p>;
     const selected = result.batches.find(
         (batch) => batch.id === result.batchId,
     );
